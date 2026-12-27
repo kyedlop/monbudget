@@ -1,623 +1,903 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MonBudget — Gestion &amp; Synchro Supabase</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --primary: #3b82f6;
-      --primary-hover: #2563eb;
-      --success: #10b981;
-      --warning: #f59e0b;
-      --danger: #ef4444;
-      --radius: 12px;
-    }
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f3f6fc"><title>MonBudget</title>
+<style>
+:root{
+  --bg:#f3f6fc;
+  --card:#ffffff;
+  --ink:#243046;
+  --muted:#6e7b93;
+  --line:#e4eaf3;
+  --blue:#e8f1ff;
+  --blue-ink:#2f4eb8;
+  --green:#e4f6ec;
+  --green-ink:#1f7a4d;
+  --red:#fdeaea;
+  --red-ink:#b93b48;
+  --yellow:#fff5dc;
+  --yellow-ink:#8a641c;
+  --lav:#efeaff;
+  --lav-ink:#5842a8;
+  --peach:#fff0e6;
+  --peach-ink:#a8572a;
+  --teal:#e6f6f7;
+  --teal-ink:#1e6e75;
+  --accent:#526fe5;
+  --dark-frame:#1e293b;
+  --navy:#1e3a8a;
+  --orange:#c2410c;
+  --shadow:0 10px 30px rgba(39,55,88,.06);
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:linear-gradient(180deg,#f5f7fd 0%,#eef3fb 100%);
+  color:var(--ink);
+  font:13.5px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  min-height:100vh;
+}
+button,input,select,textarea{font:inherit}
+button{
+  cursor:pointer;
+  border:0;
+  border-radius:11px;
+  padding:8px 13px;
+  background:var(--blue);
+  color:var(--blue-ink);
+  font-weight:600;
+  transition:filter .15s ease,transform .08s ease;
+}
+button:hover{filter:brightness(.97)}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none;transform:none}
+button.primary{background:var(--accent);color:white}
+button.soft{background:#eef2f8;color:#46536b}
+button.pastel-lav-btn{background:var(--lav);color:var(--lav-ink)}
+button.pastel-teal-btn{background:var(--teal);color:var(--teal-ink)}
+button.pastel-peach-btn{background:var(--peach);color:var(--peach-ink)}
+button.danger{background:var(--red);color:var(--red-ink)}
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-    }
+/* Écran de connexion Google / Supabase */
+.auth-screen{
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+}
+.auth-card{
+  width:100%;
+  max-width:440px;
+  background:var(--card);
+  border:1px solid #dfe7fb;
+  border-radius:22px;
+  box-shadow:0 20px 50px rgba(36,59,100,.11);
+  padding:28px 24px;
+  text-align:center;
+}
+.auth-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 11px;border-radius:99px;
+  background:var(--blue);color:var(--blue-ink);
+  font-size:12px;font-weight:700;margin-bottom:12px;
+}
+.auth-card h1{margin:0 0 6px;font-size:22px;color:#1e293b}
+.auth-card p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.45}
+.google-btn{
+  width:100%;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  padding:11px 16px;border-radius:12px;
+  background:#fff;color:#1e293b;border:1.5px solid #cbd5e1;
+  font-size:14px;font-weight:700;
+  box-shadow:0 3px 10px rgba(15,23,42,.06);
+}
+.google-btn:hover{background:#f8fafc;border-color:#94a3b8}
+.auth-divider{
+  display:flex;align-items:center;gap:10px;margin:16px 0;
+  color:var(--muted);font-size:11.5px;
+}
+.auth-divider::before,.auth-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.auth-cfg{
+  text-align:left;display:grid;gap:8px;margin-top:12px;
+  padding-top:12px;border-top:1px dashed var(--line);
+}
+.auth-cfg label{display:grid;gap:3px;font-size:11.5px;color:var(--muted);font-weight:600}
+.auth-msg{margin-top:12px;font-size:12px;color:var(--red-ink);min-height:16px}
+.user-pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:99px;
+  background:#fff;border:1px solid #cbd5e1;
+  font-size:11.5px;font-weight:600;color:#1e293b;
+  max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
 
-    .container { max-width: 1120px; margin: 0 auto; padding: 20px; }
+.wrap{max-width:none;width:100%;margin:0;padding:8px clamp(6px,0.8vw,14px) 48px}
 
-    /* Header */
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      background: var(--surface);
-      padding: 16px 20px;
-      border-radius: var(--radius);
-      border: 1px solid var(--border);
-      margin-bottom: 20px;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-icon {
-      width: 40px; height: 40px; border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #10b981);
-      display: grid; place-items: center; font-weight: 700; font-size: 18px;
-    }
-    .brand h1 { font-size: 20px; font-weight: 700; }
-    .brand p { font-size: 12px; color: var(--muted); }
+/* Barre de navigation unique avec onglets à gauche et Importer/Sauvegarder à droite */
+.nav-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  padding:5px 6px;background:#e6ecf7;border-radius:14px;margin:0 0 6px;
+}
+.nav-tabs{display:flex;gap:6px;overflow:auto}
+.nav-tabs button{white-space:nowrap;background:transparent;color:#5f6d86;padding:8px 13px}
+.nav-tabs button.active{background:white;color:#3349a6;box-shadow:0 3px 10px rgba(36,59,100,.1);font-weight:700}
+.nav-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.nav-actions button{padding:7px 12px;font-size:12.5px}
 
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .user-chip {
-      display: flex; align-items: center; gap: 8px;
-      background: var(--bg); padding: 6px 12px; border-radius: 999px;
-      font-size: 13px; border: 1px solid var(--border);
-    }
-    .user-chip img { width: 22px; height: 22px; border-radius: 50%; }
-    .status-dot {
-      width: 8px; height: 8px; border-radius: 50%; display: inline-block;
-      background: var(--muted);
-    }
-    .status-dot.ok { background: var(--success); }
-    .status-dot.syncing { background: var(--warning); }
-    .status-dot.err { background: var(--danger); }
+/* Barre d'outils centrée */
+.toolbar{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px}
+.toolbar-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap;justify-content:center}
+.field{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px}
+.field input,.field select,input,select,textarea{
+  border:1px solid var(--line);background:white;border-radius:9px;padding:7px 10px;color:var(--ink);min-width:0
+}
+.field select{min-width:150px}
 
-    /* Buttons */
-    button, .btn {
-      cursor: pointer; border: none; border-radius: 8px;
-      padding: 9px 14px; font-size: 13px; font-weight: 600;
-      display: inline-flex; align-items: center; gap: 6px;
-      transition: background 0.15s, opacity 0.15s;
-      color: var(--text); background: var(--surface-2);
-    }
-    button:hover { opacity: 0.9; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-primary { background: var(--primary); }
-    .btn-primary:hover { background: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #062e1e; }
-    .btn-danger { background: var(--danger); }
-    .btn-google {
-      background: #ffffff; color: #1f2937;
-      padding: 12px 20px; font-size: 15px; border-radius: 10px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-    }
+/* Barre des variantes SAP */
+.variant-bar{
+  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  background:#fff;border:1px solid var(--line);border-radius:13px;
+  padding:6px 10px;margin:0 0 10px;box-shadow:0 3px 10px rgba(39,55,88,.04);
+}
+.variant-title{font-size:12px;font-weight:600;color:var(--muted);margin-right:2px}
+.variant-chip{
+  display:inline-flex;align-items:center;gap:5px;
+  background:#f1f5fd;border:1px solid #d9e4f7;border-radius:99px;
+  padding:3px 5px 3px 10px;font-size:12px;color:#2c3f73;font-weight:600;
+}
+.variant-chip.active{background:#e0e7ff;border-color:#526fe5;color:#1e3a8a}
+.variant-chip button.var-apply{
+  background:transparent;padding:0;color:inherit;font-weight:600;font-size:12px;
+}
+.variant-chip button.var-del{
+  background:var(--red);color:var(--red-ink);padding:1px 5px;border-radius:99px;font-size:11px;line-height:1.1;min-width:0;
+}
+.variant-bar .var-save-btn{padding:5px 10px;font-size:12px;border-radius:9px}
+.variant-bar .var-clear-btn{padding:5px 9px;font-size:12px;border-radius:9px}
 
-    /* Auth screen */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 16px;
-    }
-    .auth-screen {
-      max-width: 480px; margin: 60px auto; text-align: center;
-      padding: 36px 28px;
-    }
-    .auth-screen h2 { margin-bottom: 8px; font-size: 22px; }
-    .auth-screen p { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+/* Navigation des 3 mois */
+.month-nav{
+  display:inline-flex;align-items:center;gap:5px;
+  background:#fff;padding:3px 5px;border-radius:13px;
+  border:1px solid var(--line);box-shadow:0 3px 10px rgba(39,55,88,.04);
+}
+.month-nav button{
+  padding:5px 10px;border-radius:9px;font-size:14px;line-height:1;
+  background:var(--lav);color:var(--lav-ink);
+}
+.month-nav button.recenter-btn{
+  background:var(--blue);color:var(--blue-ink);font-size:12.5px;padding:5px 9px;
+}
+.month-nav .range-label{
+  font-size:12.5px;font-weight:600;color:#33415c;padding:0 6px;white-space:nowrap;
+}
 
-    /* Config banner */
-    .config-box {
-      background: rgba(245, 158, 11, 0.1);
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fde68a;
-      padding: 12px 16px; border-radius: 10px; font-size: 13px;
-      margin-bottom: 16px; display: none;
-    }
-    .config-box.show { display: block; }
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px}
+.card{background:var(--card);border-radius:16px;padding:13px 15px;box-shadow:var(--shadow);min-width:0;border:1px solid #edf1f8}
+.metric{min-height:84px}
+.metric .label{font-size:12px;color:var(--muted);font-weight:500}
+.metric .value{font-size:clamp(19px,2.2vw,25px);font-weight:750;letter-spacing:-.6px;margin:4px 0 1px}
+.metric .sub{font-size:11.5px;color:var(--muted)}
+.pastel-blue{background:linear-gradient(135deg,#edf3ff 0%,#e3ecff 100%);border-color:#d9e5ff}
+.pastel-green{background:linear-gradient(135deg,#eaf8f0 0%,#def3e7 100%);border-color:#cdebd9}
+.pastel-pink{background:linear-gradient(135deg,#fff0f1 0%,#fde4e6 100%);border-color:#f8d4d7}
+.pastel-yellow{background:linear-gradient(135deg,#fff8e6 0%,#fff1ce 100%);border-color:#f7e4b2}
+.pastel-lav{background:linear-gradient(135deg,#f3efff 0%,#eae3ff 100%);border-color:#ddd3fb}
+.positive{color:var(--green-ink)!important}
+.negative{color:var(--red-ink)!important}
+.neutral{color:#657087!important}
 
-    /* Grid & KPIs */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 14px; margin-bottom: 20px;
-    }
-    .kpi {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px;
-    }
-    .kpi .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-    .kpi .value { font-size: 22px; font-weight: 700; }
+.cumul-pos{background:var(--green)!important;color:var(--green-ink)!important}
+.cumul-neg{background:var(--red)!important;color:var(--red-ink)!important}
 
-    /* Controls */
-    .toolbar {
-      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-      justify-content: space-between; margin-bottom: 16px;
-    }
-    select, input[type="text"], input[type="number"] {
-      background: var(--bg); color: var(--text);
-      border: 1px solid var(--border); border-radius: 8px;
-      padding: 8px 12px; font-size: 13px;
-    }
-    select:focus, input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+.section{margin-top:14px}.section h3{font-size:15.5px;margin:0 0 10px}
+.table-wrap{
+  overflow:auto;border-radius:15px;border:1px solid var(--line);
+  background:white;box-shadow:var(--shadow);
+}
+table{width:100%;border-collapse:collapse;min-width:980px}
+table.compact-table{min-width:420px}
+th,td{
+  text-align:left;padding:5px 9px;border-bottom:1px solid #eef1f7;
+  font-size:12.5px;line-height:1.2;font-weight:400;
+}
+th{color:#5e6c84;background:#f7f9fe;font-weight:600}
+th.month-group{text-align:center;font-size:13px;border-left:2px solid #dfe6f3;padding:6px 6px}
+.month-hdr-inner{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.del-month-btn{
+  padding:2px 5px!important;min-width:0!important;font-size:12px!important;
+  border-radius:6px!important;background:var(--red)!important;color:var(--red-ink)!important;line-height:1;
+}
+th.month-group.is-prev{background:#f3f6fc;color:#55627b;font-weight:500}
+th.month-group.is-next{background:#f4f0ff;color:#543fa3;font-weight:500}
+th.month-group.is-selected{background:linear-gradient(180deg,#ebefff 0%,#e2e8ff 100%);color:#2b41a0}
 
-    /* Table */
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td {
-      text-align: left; padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    th { color: var(--muted); font-weight: 600; background: rgba(15, 23, 42, 0.4); }
-    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-    tr:hover td { background: rgba(255,255,255,0.02); }
+th.kpi-hdr{
+  background:#f8faff;padding:1px 6px 4px;font-size:11px;font-weight:500;
+  color:#475569;text-align:center;border-left:2px solid #dfe6f3;
+}
+.kpi-strip{display:flex;align-items:center;justify-content:space-around;gap:6px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.kpi-pill{display:inline-flex;align-items:center;gap:3px;background:#fff;border:1px solid #e2e8f4;border-radius:6px;padding:1.5px 6px;white-space:nowrap}
+.kpi-pill .k-lbl{color:#64748b;font-weight:500}
+.kpi-pill .k-val{color:#1e293b;font-weight:600}
+.kpi-pill .k-val.pos{color:var(--green-ink)}
+.kpi-pill .k-val.neg{color:var(--red-ink)}
+.toggle-kpi-btn{
+  padding:1px 6px!important;min-width:20px!important;font-size:12px!important;
+  border-radius:6px!important;background:rgba(255,255,255,.75)!important;color:#334155!important;line-height:1.1;
+}
 
-    .hidden { display: none !important; }
-    .toast {
-      position: fixed; bottom: 20px; right: 20px;
-      background: var(--surface); border: 1px solid var(--border);
-      padding: 12px 16px; border-radius: 10px; font-size: 13px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.4);
-      z-index: 999; max-width: 340px;
-    }
-    .toast.success { border-color: var(--success); }
-    .toast.error { border-color: var(--danger); }
-    .muted { color: var(--muted); font-size: 12px; }
-  </style>
+td.month-start,th.month-start{border-left:2px solid #dfe6f3}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.subhdr{font-size:11px;color:#738099;background:#fafbfe;padding:4px 8px;font-weight:500}
+
+.cur-top{border-top:2.5px solid var(--dark-frame)!important}
+.cur-left{border-left:2.5px solid var(--dark-frame)!important}
+.cur-right{border-right:2.5px solid var(--dark-frame)!important}
+.cur-bottom{border-bottom:2.5px solid var(--dark-frame)!important}
+.is-actual-current{font-weight:400!important;color:#111827}
+th.month-group.is-actual-current{background:linear-gradient(180deg,#e0e7ff 0%,#d1dcff 100%)!important;color:var(--dark-frame)!important;font-weight:800!important}
+th.kpi-hdr.is-actual-current{background:#eef2ff!important;color:var(--dark-frame)!important}
+th.subhdr.is-actual-current{background:#e8eeff!important;color:var(--dark-frame)!important;font-weight:700!important}
+td.cur-expense{color:var(--navy)!important;font-weight:400!important}
+td.cur-expense-over{color:#b91c1c!important;font-weight:700!important}
+td.cur-provision{color:#00a8f3!important;font-weight:400!important}
+td.cur-cumul{color:var(--navy)!important;font-weight:400!important}
+
+tr.cat-even-bg td{background:#f4f6f9}
+
+th.top-kpi-hdr{background:#f1f5fd;padding:4px 8px;font-size:11.5px;font-weight:500;color:#334155;text-align:center;border-left:2px solid #dfe6f3}
+th.top-kpi-hdr.is-actual-current{background:#e0e7ff!important;color:var(--dark-frame)!important}
+.top-kpi-strip{display:flex;align-items:center;justify-content:space-around;gap:8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.top-kpi-item{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.top-kpi-item .tk-lbl{color:#475569;font-weight:600}
+.top-kpi-item .tk-val{color:#0f172a;font-weight:700}
+.kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px;text-align:center;font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi-grid .k-lbl{color:#64748b;font-weight:600;font-size:10.5px}
+.kpi-grid .k-val{color:#1e293b;font-weight:600;font-size:11px}
+.kpi-grid .k-val.pos{color:var(--green-ink)}
+.kpi-grid .k-val.neg{color:var(--red-ink)}
+
+th.extra-income-hdr{background:#f8faff;padding:4px 6px 0;font-size:11px;font-weight:400;color:#334155;border-left:2px solid #dfe6f3;border-bottom:0;vertical-align:top}
+th.extra-income-hdr.is-actual-current{background:#eef2ff!important;color:var(--dark-frame)!important}
+.ei-list{display:grid;gap:3px}
+.ei-row{display:grid;grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;gap:3px;align-items:center;width:100%;font-variant-numeric:tabular-nums}
+.ei-label-wrap{position:relative;display:flex;align-items:center;width:100%;min-width:0}
+.ei-label-wrap input[type="text"]{width:100%;padding-left:20px!important;padding-right:18px!important}
+.ei-tr-btn{position:absolute;left:2px;top:50%;transform:translateY(-50%);padding:0!important;min-width:15px!important;width:15px!important;height:15px!important;font-size:9.5px!important;line-height:1!important;border-radius:3px!important;background:var(--lav)!important;color:var(--lav-ink)!important;z-index:2}
+.ei-bank-btn{position:absolute;right:2px;top:50%;transform:translateY(-50%);padding:0!important;min-width:14px!important;width:14px!important;height:14px!important;font-size:9px!important;line-height:1!important;border-radius:3px!important;background:transparent!important;color:#94a3b8!important;opacity:.45;z-index:2}
+.ei-bank-btn.is-bank{background:var(--blue)!important;color:var(--blue-ink)!important;opacity:1}
+.ei-row.is-bank-row .ei-label-wrap{grid-column:1 / 3}
+.ei-row.is-bank-row .ei-qty-input{display:none}
+.ei-row.is-bank-row input{background:var(--blue)!important;border-color:#93c5fd!important;color:#1e3a8a!important;font-weight:600}
+.ei-row.is-bank-row .ei-sub{color:#1e3a8a!important}
+.ei-label-wrap.has-bank-add input[type="text"]{padding-right:34px!important}
+.ei-add-bank-in-btn{position:absolute;right:18px;top:50%;transform:translateY(-50%);padding:0!important;min-width:14px!important;width:14px!important;height:14px!important;font-size:10px!important;font-weight:700!important;line-height:1!important;border-radius:3px!important;background:var(--green)!important;color:var(--green-ink)!important;z-index:2}
+.ei-row input{padding:2px 4px;font-size:10.5px;border-radius:5px;border:1px solid #d5dfef;background:#fff;color:#1e293b;width:100%;min-width:0}
+.ei-row input.ei-num{text-align:right}
+.ei-sub{text-align:right;font-weight:600;font-size:10.5px;color:var(--green-ink);white-space:nowrap}
+.ei-del{padding:0!important;min-width:16px!important;height:16px!important;font-size:10px!important;line-height:1!important;border-radius:4px!important;background:var(--red)!important;color:var(--red-ink)!important;justify-self:end}
+.ei-footer{display:grid;grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;gap:3px;align-items:center;width:100%;margin-top:4px;font-variant-numeric:tabular-nums}
+.ei-footer-left{grid-column:1 / 4;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ei-total-lbl{font-size:10.5px;font-weight:700;color:var(--green-ink);white-space:nowrap;text-align:right}
+.ei-add-btn{padding:2px 7px!important;font-size:10.5px!important;border-radius:6px!important;background:var(--green)!important;color:var(--green-ink)!important;font-weight:700!important}
+.ei-total{text-align:right;font-size:10.5px;font-weight:700;color:var(--green-ink);white-space:nowrap}
+
+.goal-section{margin-top:4px;padding-top:4px;padding-bottom:4px;border-top:1px dashed #cbd5e1;border-bottom:1px dashed #cbd5e1}
+.goal-list{display:grid;gap:3px}
+.goal-list:empty{display:none}
+.goal-row{display:grid;grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;gap:3px;align-items:center;width:100%;font-variant-numeric:tabular-nums}
+.goal-icons{grid-column:2 / 4;display:flex;align-items:center;justify-content:flex-end;gap:3px;white-space:nowrap}
+.goal-spent-tag{font-size:9.5px;color:var(--red-ink);font-weight:600;white-space:nowrap;margin-right:2px}
+.goal-rem-tag{display:flex;align-items:center;justify-content:flex-end;width:100%;font-size:10px;color:#94a3b8;font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.goal-rem-amt{text-align:right;flex:1;min-width:0}
+.goal-rem-sfx{margin-left:3px;font-size:9.5px;color:#94a3b8;font-weight:400;white-space:nowrap}
+.goal-amt-wrap{grid-column:4 / 6;display:grid;grid-template-columns:1fr 18px;align-items:center;gap:2px;width:100%}
+.goal-amt-wrap input.goal-num{width:100%;text-align:right;padding:2px 3px}
+.goal-amt-wrap.has-del{grid-column:4 / 5;display:flex;align-items:center;justify-content:flex-end;gap:2px}
+.goal-carry-lbl{font-size:10.5px;color:var(--lav-ink);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 4px}
+.goal-cur{font-size:10.5px;font-weight:600;color:var(--ink);white-space:nowrap;width:10px;text-align:right}
+.goal-icon-btn{padding:0!important;min-width:16px!important;height:16px!important;font-size:10px!important;line-height:1!important;border-radius:4px!important;display:inline-flex;align-items:center;justify-content:center}
+.goal-dep-btn{background:var(--blue)!important;color:var(--blue-ink)!important}
+.goal-hist-btn{background:var(--lav)!important;color:var(--lav-ink)!important}
+.goal-row input{padding:2px 4px;font-size:10.5px;border-radius:5px;border:1px solid #d5dfef;background:#fff;color:#1e293b;width:100%;min-width:0}
+.goal-row input.goal-num{text-align:right}
+.goal-del{padding:0!important;min-width:16px!important;height:16px!important;font-size:10px!important;line-height:1!important;border-radius:4px!important;background:var(--red)!important;color:var(--red-ink)!important;justify-self:end}
+.goal-footer{display:grid;grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;gap:3px;align-items:center;width:100%;margin-top:4px;font-variant-numeric:tabular-nums}
+.goal-footer-left{grid-column:1 / 4;display:flex;align-items:center;justify-content:space-between;gap:6px}
+.goal-add-btn{padding:2px 7px!important;font-size:10.5px!important;border-radius:6px!important;background:var(--lav)!important;color:var(--lav-ink)!important;font-weight:700!important}
+.goal-total-lbl{font-size:10.5px;font-weight:700;color:var(--lav-ink);white-space:nowrap;text-align:right}
+.goal-total{text-align:right;font-size:10.5px;font-weight:700;color:var(--peach-ink);white-space:nowrap}
+
+table.compact-table tbody tr:nth-child(even) td{background:#e6ecf8}
+.cat-top-variants{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.cat-top-variants .var-save-btn{padding:3px 8px;font-size:11.5px;border-radius:8px}
+.cat-top-variants .var-clear-btn{padding:3px 7px;font-size:11.5px;border-radius:8px}
+
+.muted{color:var(--muted)}
+.pill{display:inline-block;padding:2px 6px;border-radius:99px;font-size:10.5px;background:var(--lav);color:var(--lav-ink);font-weight:500}
+.pill.transfer-out{background:var(--peach);color:var(--peach-ink)}
+.pill.transfer-in{background:var(--green);color:var(--green-ink)}
+.pill.expense-pill{background:#f0f3f9;color:#46536b}
+.row-actions{display:flex;gap:3px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}
+.row-actions button{padding:3px 6px;min-width:25px;line-height:1.1;border-radius:7px;font-size:12px}
+.readonly-provision{color:#46536a}
+
+tr.subrow td{background:#e8eef8;border-bottom:1px solid #d5dfef;padding-top:3.5px;padding-bottom:3.5px;font-size:12px}
+tr.subrow-first td{border-top:2px solid #000000!important}
+tr.histrow td{background:#f2f6fd;font-size:11.5px;padding:4px 5px;vertical-align:top}
+.hist-box{padding:5px 7px;border-radius:8px;background:#fff;border:1px solid #e2e8f4}
+.hist-item{display:grid;grid-template-columns:minmax(0,1fr) auto 96px 22px;align-items:center;gap:6px;padding:3.5px 2px;border-bottom:1px solid #eef1f7}
+.hist-item:last-child{border-bottom:0}
+.hist-left{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
+.hist-mid{display:flex;justify-content:flex-end;align-items:center;white-space:nowrap}
+.hist-amt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.hist-amt-histo{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600;color:#273552}
+.hist-act{display:flex;justify-content:center;align-items:center}
+
+.cumul-trace{font-size:10.5px;color:var(--muted);display:inline-flex;align-items:center;gap:3px;background:#f4f6fb;padding:1px 6px;border-radius:5px;border:1px solid #e6ebf5}
+.cumul-trace s{opacity:.7;text-decoration:line-through}
+.cumul-trace strong{font-weight:700;color:#273552}
+.cumul-trace .pos{color:var(--green-ink)}
+.cumul-trace .neg{color:var(--red-ink)}
+.histo-cumul-badge{font-size:10.5px;padding:1px 6px;border-radius:5px;background:#f0f3f9;color:#46536b;border:1px solid #e2e8f4}
+.histo-cumul-badge.pos{background:var(--green);color:var(--green-ink);border-color:#cdebd9}
+.histo-cumul-badge.neg{background:var(--red);color:var(--red-ink);border-color:#f8d4d7}
+.hist-empty{color:var(--muted);font-style:italic;padding:2px 0;font-size:11px}
+.empty{padding:24px;text-align:center;color:var(--muted)}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.formgrid label{display:grid;gap:4px;color:var(--muted);font-size:12.5px}
+.formgrid input,.formgrid select,.formgrid textarea{width:100%}
+.status-inline{font-size:11.5px;color:var(--muted);flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.catname-wrap{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%}
+.catname-left{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.cat-inline-actions{display:inline-flex;align-items:center;gap:3px;flex-shrink:0}
+.cat-inline-actions button{padding:2px 6px;min-width:24px;line-height:1.1;border-radius:7px;font-size:12px}
+.catname{cursor:pointer;color:#273552}
+td.cumul-dbl{cursor:pointer}
+.cat-check{width:15px;height:15px;cursor:pointer;accent-color:var(--accent);flex-shrink:0;margin:0}
+.cat-check:disabled{cursor:not-allowed;opacity:.4}
+.note-btn{padding:1px 4px!important;min-width:20px!important;font-size:12px!important;border-radius:6px!important;background:transparent!important;color:#6e7b93!important;line-height:1}
+.note-btn.has-note{background:var(--yellow)!important;color:var(--yellow-ink)!important}
+.cat-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#526fe5;font-weight:600}
+.cat-cell{min-width:210px}
+.hide{display:none!important}
+
+.cat-hdr-inner{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.expand-btns{display:inline-flex;align-items:center;gap:3px}
+.expand-btns button{padding:2px 6px;min-width:21px;font-size:12px;line-height:1;border-radius:6px;background:var(--blue);color:var(--blue-ink);font-weight:700}
+.filter-btn{padding:2px 5px!important;min-width:0!important;font-size:10.5px!important;border-radius:6px!important;background:#edf2fb!important;color:#5e6c84!important;line-height:1.1}
+.filter-btn.active{background:var(--accent)!important;color:#fff!important}
+.subhdr-inner{display:inline-flex;align-items:center;gap:4px;justify-content:flex-end}
+
+.transfer-flyover{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:950;display:flex;align-items:center;gap:10px;background:#1e293b;color:#fff;padding:9px 14px;border-radius:99px;box-shadow:0 12px 32px rgba(15,23,42,.35);font-size:13px;max-width:calc(100vw - 24px)}
+.transfer-flyover .fly-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;font-weight:500}
+.transfer-flyover button.fly-go{background:#526fe5;color:#fff;padding:6px 14px;border-radius:99px;font-size:12.5px}
+.transfer-flyover button.fly-clear{background:rgba(255,255,255,.15);color:#fff;padding:4px 9px;border-radius:99px;font-size:12px}
+
+.transfer-cats-row{grid-column:1 / -1;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
+.swap-btn{padding:7px 10px!important;border-radius:9px!important;background:var(--lav)!important;color:var(--lav-ink)!important;font-size:15px!important;line-height:1!important;height:35px}
+
+.cloud-grid{display:grid;gap:9px;margin:4px 0}
+.cloud-opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:#f8faff;color:var(--ink);font-weight:600}
+.cloud-opt:hover{background:#eef3ff;border-color:#c7d6fa}
+.cloud-opt .c-sub{display:block;font-size:11.5px;font-weight:400;color:var(--muted);margin-top:2px}
+
+.modal-backdrop{position:fixed;inset:0;background:rgba(30,41,59,.42);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000;backdrop-filter:blur(3px)}
+.modal{background:linear-gradient(180deg,#ffffff 0%,#f7f9ff 100%);border:2px solid #dfe7fb;border-radius:20px;box-shadow:0 22px 55px rgba(47,78,184,.18);width:100%;max-width:480px;max-height:90vh;overflow:hidden;padding:0}
+.modal-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 20px;background:linear-gradient(135deg,#e8f1ff 0%,#efeaff 55%,#fff0e6 100%);border-bottom:1px solid #e2e8f6}
+.modal-header h3{margin:0;font-size:16px;color:#2c3f73;font-weight:700}
+.modal-close{background:var(--red);color:var(--red-ink);padding:4px 10px;border-radius:10px;font-size:15px;line-height:1;box-shadow:0 2px 6px rgba(185,59,72,.12)}
+.modal-body{padding:18px 20px;max-height:68vh;overflow:auto;background:linear-gradient(180deg,#fcfdff 0%,#f6f8fe 100%)}
+.modal-footer{display:flex;justify-content:flex-end;gap:8px;padding:13px 20px;background:#f1f5fd;border-top:1px solid #e2e8f6}
+.filter-list{max-height:300px;overflow:auto;display:grid;gap:6px;padding:4px 0}
+.filter-item{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;background:#f7f9fe;cursor:pointer;font-size:13px}
+.filter-item input{width:15px;height:15px;accent-color:var(--accent);margin:0}
+
+@media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding-top:10px}}
+@media(min-width:721px) and (max-width:1180px){
+  .budget-table .month-col-2,.budget-table [class*="month-col-"]:not(.month-col-0):not(.month-col-1){display:none!important}
+  .budget-table th,.budget-table td{font-size:13.5px;padding:6px 10px}
+}
+body.is-ipad{font-size:16px}
+body.is-ipad .budget-table{width:100%!important;min-width:0!important;table-layout:fixed}
+body.is-ipad .budget-table [class*="month-col-"]:not(.month-col-0):not(.month-col-1){display:none!important}
+@media(max-width:720px){
+  .month-col-1,.month-col-2{display:none!important}
+  table.budget-table{min-width:0!important}
+  .cat-cell{min-width:150px}
+  .grid{grid-template-columns:1fr 1fr;gap:8px}
+  .formgrid{grid-template-columns:1fr}
+  .transfer-cats-row{grid-template-columns:1fr;align-items:stretch}
+  .swap-btn{justify-self:center;width:44px}
+}
+input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type="number"]{-moz-appearance:textfield;appearance:textfield}
+.budget-table th.cat-cell,.budget-table td.cat-cell{position:sticky;left:0;z-index:4;background:#fff;box-shadow:2px 0 6px rgba(36,59,100,.06)}
+.budget-table thead th.cat-cell{z-index:6;background:#f7f9fe}
+.forecast-top-scroll{overflow-x:auto;overflow-y:hidden;height:14px;margin:0 0 4px;background:#eef3fb;border-radius:8px;border:1px solid #d5dfef}
+.forecast-top-scroll-inner{height:1px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-  <div class="container">
-    <!-- HEADER -->
-    <header>
-      <div class="brand">
-        <div class="brand-icon">€</div>
-        <div>
-          <h1>MonBudget</h1>
-          <p>Synchronisé avec Supabase &amp; Compte Google</p>
-        </div>
-      </div>
 
-      <div id="headerControls" class="header-actions hidden">
-        <div class="user-chip" title="Statut de synchronisation">
-          <span id="syncDot" class="status-dot"></span>
-          <span id="syncLabel">Hors ligne</span>
-        </div>
-        <div class="user-chip">
-          <img id="userAvatar" src="" alt="" class="hidden" />
-          <span id="userEmail">—</span>
-        </div>
-        <button id="btnSignOut" class="btn-danger">Déconnexion</button>
-      </div>
-    </header>
+<section id="authScreen" class="auth-screen" aria-label="Connexion Google">
+  <div class="auth-card">
+    <div class="auth-badge">MonBudget · Supabase Cloud</div>
+    <h1>Connexion avec Google</h1>
+    <p>Connectez votre compte Google pour synchroniser automatiquement votre base de données budget sur Supabase.</p>
+    <button type="button" class="google-btn" id="googleSignInBtn">
+      <span>G</span>
+      <span>Continuer avec Google</span>
+    </button>
+    <div class="auth-divider">ou</div>
+    <button type="button" class="soft" id="continueLocalBtn" style="width:100%">Continuer en mode local (sans connexion)</button>
 
-    <!-- ALERTE CONFIG -->
-    <div id="configWarning" class="config-box">
-      <strong>Configuration manquante :</strong> vérifie <code>SUPABASE_URL</code> et <code>SUPABASE_ANON_KEY</code> dans le script.
+    <div class="auth-cfg">
+      <label>Supabase URL
+        <input id="authSbUrl" type="url" placeholder="https://xxxx.supabase.co">
+      </label>
+      <label>Supabase Anon / Publishable Key
+        <input id="authSbKey" type="password" placeholder="eyJhbGciOi...">
+      </label>
+      <button type="button" class="pastel-lav-btn" id="saveAuthSbCfgBtn">Enregistrer la config Supabase</button>
     </div>
-
-    <!-- ÉCRAN DE CONNEXION -->
-    <section id="authSection" class="card auth-screen">
-      <h2>Connexion à MonBudget</h2>
-      <p>Connecte-toi avec ton compte Google pour charger et sauvegarder automatiquement ton budget JSON sur Supabase.</p>
-      <button id="btnGoogleSignIn" class="btn-google">
-        <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-        Se connecter avec Google
-      </button>
-    </section>
-
-    <!-- APPLICATION PRINCIPALE -->
-    <main id="appSection" class="hidden">
-      <div class="toolbar">
-        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
-          <label for="monthSelect" class="muted">Mois :</label>
-          <select id="monthSelect"></select>
-          <span id="lastSavedLabel" class="muted"></span>
-        </div>
-
-        <div style="display:flex; flex-wrap:wrap; gap:8px;">
-          <button id="btnLoadCloud">Recharger Supabase</button>
-          <button id="btnSaveCloud" class="btn-success">Sauvegarder Supabase</button>
-          <label class="btn" style="cursor:pointer;">
-            Importer JSON
-            <input id="fileImport" type="file" accept=".json,application/json" class="hidden" />
-          </label>
-          <button id="btnExportJson">Exporter JSON</button>
-        </div>
-      </div>
-
-      <!-- KPIs -->
-      <div class="kpi-grid">
-        <div class="kpi">
-          <div class="label">Catégories</div>
-          <div class="value" id="kpiCategories">0</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Budget / Provision (mois)</div>
-          <div class="value" id="kpiBudget">0,00 €</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Dépenses réelles (mois)</div>
-          <div class="value" id="kpiSpent">0,00 €</div>
-        </div>
-        <div class="kpi">
-          <div class="label">Écart (mois)</div>
-          <div class="value" id="kpiDiff">0,00 €</div>
-        </div>
-      </div>
-
-      <!-- TABLEAU DES CATÉGORIES -->
-      <div class="card">
-        <div class="toolbar" style="margin-bottom:12px;">
-          <h3 style="font-size:16px;">Catégories &amp; postes — <span id="activeMonthTitle">—</span></h3>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <input id="newCatName" type="text" placeholder="Nouvelle catégorie..." />
-            <button id="btnAddCat" class="btn-primary">+ Ajouter</button>
-          </div>
-        </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Catégorie</th>
-                <th class="num">Provision / Budget (€)</th>
-                <th class="num">Dépense (€)</th>
-                <th class="num">Reste (€)</th>
-              </tr>
-            </thead>
-            <tbody id="categoriesTbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </main>
+    <div class="auth-msg" id="authMsg"></div>
   </div>
+</section>
 
-  <div id="toast" class="toast hidden"></div>
+<div class="wrap hide" id="mainAppWrap">
+<nav class="nav-bar" aria-label="Navigation">
+  <div class="nav-tabs">
+    <button data-tab="quick">Accès Rapide</button>
+    <button class="active" data-tab="budget">Suivi</button>
+    <button data-tab="manage-categories">Catégorie</button>
+    <button data-tab="settings">Paramètres</button>
+  </div>
+  <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
+  <div class="nav-actions">
+    <span class="user-pill hide" id="userPill"></span>
+    <button type="button" class="soft" id="authActionBtn">Connexion Google</button>
+    <button class="pastel-teal-btn" id="importBtn">Importer Sauvegarde</button>
+    <button class="primary" id="exportBtn">Sauvegarder</button>
+    <input id="fileInput" type="file" accept=".json,application/json" hidden>
+  </div>
+</nav>
+<main id="app"><div class="empty">Importez votre fichier de sauvegarde pour afficher votre budget.</div></main>
+</div>
+<div id="flyoverRoot"></div>
+<div id="modalRoot"></div>
 
-  <script>
-    // =========================================================================
-    // CONFIGURATION SUPABASE — PROJET MonBudget (fqcvvawttqwbkhmecwsq)
-    // =========================================================================
-    const SUPABASE_URL = "https://fqcvvawttqwbkhmecwsq.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_AYHuWfNiDLQ1NWgxPPT7BA_yaXMxxyQ";
-    const SUPABASE_TABLE = "monbudget_data";
-    const REDIRECT_URL = "https://kyedlop.github.io/monbudget/index.html";
-    const LOCAL_CACHE_KEY = "monbudget_json_cache_v1";
+<script>
+(()=>{'use strict';
+const KEY='monbudget.data.v1';
 
-    const isConfigured =
-      SUPABASE_URL.startsWith("https://") &&
-      SUPABASE_ANON_KEY.startsWith("sb_publishable_") &&
-      !SUPABASE_ANON_KEY.includes("COLLER_LA_CLE");
+/* === Configuration Supabase (modifiable aussi dans Paramètres / écran de connexion) === */
+const DEFAULT_SUPABASE_URL='';
+const DEFAULT_SUPABASE_ANON_KEY='';
+const SB_CFG_KEY='monbudget.supabase.cfg.v1';
+const SB_TABLE='user_budgets';
 
-    if (!isConfigured) {
-      document.getElementById("configWarning").classList.add("show");
+let sbCfg={ url:DEFAULT_SUPABASE_URL, anonKey:DEFAULT_SUPABASE_ANON_KEY, localOnly:false };
+let sbClient=null;
+let sbUser=null;
+let sbSyncTimer=null;
+let sbSyncing=false;
+
+function loadSbCfg(){
+  try{
+    const raw=localStorage.getItem(SB_CFG_KEY);
+    if(raw) sbCfg={...sbCfg,...JSON.parse(raw)};
+  }catch(e){}
+}
+function saveSbCfg(){
+  try{localStorage.setItem(SB_CFG_KEY,JSON.stringify(sbCfg));}catch(e){}
+}
+function initSupabaseClient(){
+  sbClient=null;
+  const url=(sbCfg.url||'').trim();
+  const key=(sbCfg.anonKey||'').trim();
+  if(!url || !key || !window.supabase?.createClient) return null;
+  sbClient=window.supabase.createClient(url,key,{
+    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  });
+  return sbClient;
+}
+function setAuthMsg(msg){
+  const el=document.querySelector('#authMsg');
+  if(el) el.textContent=msg||'';
+}
+function showAuthScreen(){
+  document.querySelector('#authScreen')?.classList.remove('hide');
+  document.querySelector('#mainAppWrap')?.classList.add('hide');
+}
+function showMainApp(){
+  document.querySelector('#authScreen')?.classList.add('hide');
+  document.querySelector('#mainAppWrap')?.classList.remove('hide');
+}
+function updateAuthUI(){
+  const pill=document.querySelector('#userPill');
+  const btn=document.querySelector('#authActionBtn');
+  if(sbUser){
+    pill?.classList.remove('hide');
+    if(pill) pill.textContent='Google · '+(sbUser.email||'Connecté');
+    if(btn){btn.textContent='Déconnexion';btn.className='danger';}
+  }else{
+    pill?.classList.add('hide');
+    if(btn){btn.textContent='Connexion Google';btn.className='soft';}
+  }
+}
+
+async function signInWithGoogle(){
+  const url=(document.querySelector('#authSbUrl')?.value||sbCfg.url||'').trim();
+  const key=(document.querySelector('#authSbKey')?.value||sbCfg.anonKey||'').trim();
+  if(url||key){sbCfg.url=url;sbCfg.anonKey=key;saveSbCfg();}
+  sbCfg.localOnly=false;
+  saveSbCfg();
+  const client=initSupabaseClient();
+  if(!client){
+    setAuthMsg('Renseignez d’abord l’URL et la clé Anon Supabase.');
+    return;
+  }
+  setAuthMsg('Redirection vers Google…');
+  const redirectTo=window.location.href.split('#')[0].split('?')[0];
+  const {error}=await client.auth.signInWithOAuth({
+    provider:'google',
+    options:{redirectTo}
+  });
+  if(error) setAuthMsg('Erreur Google OAuth : '+error.message);
+}
+
+async function signOutSupabase(){
+  clearTimeout(sbSyncTimer);
+  if(sbClient){
+    try{await sbClient.auth.signOut();}catch(e){}
+  }
+  sbUser=null;
+  updateAuthUI();
+  showAuthScreen();
+}
+
+async function pullBudgetFromSupabase(){
+  if(!sbClient || !sbUser) return false;
+  setStatusText('Chargement depuis Supabase…');
+  const {data:row,error}=await sbClient
+    .from(SB_TABLE)
+    .select('payload,client_updated_at,updated_at')
+    .eq('user_id',sbUser.id)
+    .maybeSingle();
+  if(error){
+    setStatusText('Lecture Supabase impossible : '+error.message);
+    return false;
+  }
+  if(row && row.payload && row.payload.months && row.payload.categories){
+    const remoteMs=new Date(row.client_updated_at||row.updated_at||0).getTime();
+    const localMs=data?.updatedAt?new Date(data.updatedAt).getTime():0;
+    if(!data || remoteMs>=localMs){
+      data=row.payload;
+      ensureStableCodes();
+      migrateBankAccountsToCurrentPeriod();
+      selectedMonth=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||'2026-01');
+      try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+      render();
     }
+    setStatusText('Synchronisé avec Supabase ('+(sbUser.email||'')+') · '+new Date().toLocaleTimeString('fr-FR'));
+    return true;
+  }
+  if(data){
+    await pushBudgetToSupabase(true);
+  }else{
+    setStatusText('Connecté Supabase ('+(sbUser.email||'')+') · Importez un JSON pour initialiser.');
+  }
+  return true;
+}
 
-    const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+async function pushBudgetToSupabase(immediate=false){
+  if(!sbClient || !sbUser || !data || sbSyncing) return false;
+  if(!immediate){
+    clearTimeout(sbSyncTimer);
+    sbSyncTimer=setTimeout(()=>pushBudgetToSupabase(true),600);
+    return true;
+  }
+  sbSyncing=true;
+  try{
+    const nowIso=new Date().toISOString();
+    data.updatedAt=nowIso;
+    const {error}=await sbClient
+      .from(SB_TABLE)
+      .upsert({
+        user_id:sbUser.id,
+        payload:data,
+        client_updated_at:nowIso,
+        updated_at:nowIso
+      },{onConflict:'user_id'});
+    if(error) throw error;
+    setStatusText('Supabase OK · '+new Date().toLocaleTimeString('fr-FR'));
+    return true;
+  }catch(err){
+    setStatusText('Local OK (erreur Supabase : '+err.message+')');
+    return false;
+  }finally{
+    sbSyncing=false;
+  }
+}
 
-    // État par défaut compatible avec ton schéma MonBudget
-    const DEFAULT_BUDGET = {
-      schemaVersion: "1.0",
-      application: "MonBudget",
-      currency: "EUR",
-      metadata: {
-        updatedAt: new Date().toISOString(),
-        note: "Initialisé depuis MonBudget Web"
-      },
-      months: [
-        { id: "2026-12", year: 2026, month: 12, label: "Décembre 2026" },
-        { id: "2027-01", year: 2027, month: 1, label: "Janvier 2027" }
-      ],
-      salaryParameters: {},
-      categories: [
-        {
-          id: "cat-01",
-          name: "Alimentation",
-          monthly: {
-            "2026-12": { budget: 500, spent: 0 },
-            "2027-01": { budget: 500, spent: 0 }
-          }
-        },
-        {
-          id: "cat-02",
-          name: "Carburant / Transport",
-          monthly: {
-            "2026-12": { budget: 250, spent: 0 },
-            "2027-01": { budget: 250, spent: 0 }
-          }
-        }
-      ]
-    };
+/* === Synchronisation Cloud & Mémoire de source (iPhone / iPad / PC) === */
+const SYNC_CFG_KEY='monbudget.sync.cfg.v1';
+const IDB_NAME='monbudget.fsa.db';
+const IDB_STORE='handles';
+let syncCfg={
+  provider:'local',
+  fileName:'budget.json',
+  autoSync:true,
+  gdriveClientId:'',gdriveToken:'',gdriveFileId:'',
+  onedriveClientId:'',onedriveToken:'',onedriveItemId:'',
+  lastSyncAt:''
+};
+let fsaFileHandle=null;
+let syncInFlight=false;
 
-    let currentUser = null;
-    let budgetData = structuredClone(DEFAULT_BUDGET);
-    let activeMonthId = "2026-12";
-    let autoSaveTimer = null;
-
-    // Helpers UI
-    const eur = (n) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(Number(n) || 0);
-
-    function showToast(msg, type = "info") {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.className = "toast " + (type === "success" ? "success" : type === "error" ? "error" : "");
-      clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.add("hidden"), 3500);
+function loadSyncCfg(){try{const raw=localStorage.getItem(SYNC_CFG_KEY);if(raw)syncCfg={...syncCfg,...JSON.parse(raw)}}catch(e){}}
+function saveSyncCfg(){try{localStorage.setItem(SYNC_CFG_KEY,JSON.stringify(syncCfg))}catch(e){}}
+function openHandleDB(){return new Promise((r,j)=>{if(!('indexedDB'in window))return j(new Error('IndexedDB indisponible'));const req=indexedDB.open(IDB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(IDB_STORE);req.onsuccess=()=>r(req.result);req.onerror=()=>j(req.error)})}
+async function persistFsaHandle(h){fsaFileHandle=h||null;try{const db=await openHandleDB();const tx=db.transaction(IDB_STORE,'readwrite');tx.objectStore(IDB_STORE).put(h,'current')}catch(e){}}
+async function restoreFsaHandle(){try{const db=await openHandleDB();const tx=db.transaction(IDB_STORE,'readonly');const req=tx.objectStore(IDB_STORE).get('current');req.onsuccess=()=>{if(req.result)fsaFileHandle=req.result}}catch(e){}}
+function setStatusText(msg){const el=$('#status');if(el)el.textContent=msg}
+function sourceSummaryLabel(){
+  if(sbUser) return `Supabase (${sbUser.email||'Google'})`;
+  const fn=syncCfg.fileName||'budget.json';
+  if(syncCfg.provider==='fsa') return `Fichier local direct (${fn})`;
+  if(syncCfg.provider==='gdrive') return `Google Drive (${fn})`;
+  if(syncCfg.provider==='onedrive') return `OneDrive (${fn})`;
+  return `Appareil / Fichiers (${fn})`;
+}
+async function writeToFsaHandle(payloadStr,askPermission=false){
+  if(!fsaFileHandle)return false;
+  try{
+    if(fsaFileHandle.queryPermission){
+      let perm=await fsaFileHandle.queryPermission({mode:'readwrite'});
+      if(perm!=='granted'&&askPermission&&fsaFileHandle.requestPermission)perm=await fsaFileHandle.requestPermission({mode:'readwrite'});
+      if(perm!=='granted')return false;
     }
-
-    function setSyncStatus(state, label) {
-      const dot = document.getElementById("syncDot");
-      dot.className = "status-dot " + (state === "ok" ? "ok" : state === "syncing" ? "syncing" : state === "err" ? "err" : "");
-      document.getElementById("syncLabel").textContent = label;
+    const w=await fsaFileHandle.createWritable();await w.write(payloadStr);await w.close();
+    syncCfg.lastSyncAt=new Date().toISOString();saveSyncCfg();return true;
+  }catch(e){return false}
+}
+async function syncNow(forcePrompt=false){
+  if(!data||syncInFlight)return false;
+  syncInFlight=true;
+  try{
+    if(sbClient&&sbUser){const ok=await pushBudgetToSupabase(true);syncInFlight=false;return ok;}
+    const payloadStr=JSON.stringify(data,null,2);
+    if(syncCfg.provider==='fsa'&&fsaFileHandle){
+      const ok=await writeToFsaHandle(payloadStr,forcePrompt);
+      if(ok){setStatusText('Synchro directe OK · '+new Date().toLocaleTimeString('fr-FR'));syncInFlight=false;return true;}
     }
+  }catch(err){setStatusText('Local OK ('+err.message+')')}
+  syncInFlight=false;return false;
+}
+async function applyImportedJsonText(text,fileName,provider){
+  const parsed=JSON.parse(text);
+  if(!parsed.months||!parsed.categories||!parsed.salaryParameters)throw Error('Structure JSON MonBudget non reconnue');
+  data=parsed;ensureStableCodes();
+  if(fileName)syncCfg.fileName=fileName;
+  if(provider)syncCfg.provider=provider;
+  saveSyncCfg();
+  migrateBankAccountsToCurrentPeriod();
+  selectedMonth=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||'2026-01');
+  save();render();
+}
 
-    // AUTH GOOGLE
-    document.getElementById("btnGoogleSignIn").addEventListener("click", async () => {
-      if (!sb) return showToast("Configuration Supabase invalide.", "error");
-      const redirectTo = window.location.origin.includes("github.io")
-        ? REDIRECT_URL
-        : window.location.origin + window.location.pathname;
-      const { error } = await sb.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo }
-      });
-      if (error) showToast("Erreur connexion Google : " + error.message, "error");
+const now=new Date();
+const currentMonthId=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+let data=null,tab='budget',selectedMonth=currentMonthId;
+let selectedTransferCats=[],expandedCats=new Set(),hiddenCatIds=new Set();
+let expenseFilterMode='all',expenseFilterMonthId=null,hiddenExpenseCatIds=new Set();
+let activeVariantName=null,showKpiRow=true,catSortOrder='code-asc';
+
+const $=s=>document.querySelector(s);
+const fmt=n=>{const v=Number(n)||0;return new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v)+' €'};
+const num=n=>Number(n)||0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const monthLabel=id=>data?.months.find(m=>m.id===id)?.label||id;
+const months=()=>data?.months||[];
+const cat=id=>data.categories.find(c=>c.id===id);
+function nowDateTimeLocal(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
+
+function ensureStableCodes(){
+  if(!data||!Array.isArray(data.categories))return;
+  if(!Array.isArray(data.filterVariants))data.filterVariants=[];
+  data.categories.forEach((c,ci)=>{
+    if(!c.code)c.code=String((ci+1)*10).padStart(3,'0');
+    if(Array.isArray(c.subposts)){
+      let maxNum=0;
+      c.subposts.forEach(p=>{if(p.code){const n=parseInt(String(p.code).split('-').pop(),10);if(Number.isFinite(n)&&n>maxNum)maxNum=n}});
+      c.subposts.forEach((p,si)=>{if(!p.code){const nextNum=Math.max(maxNum+1,si+1);p.code=`${c.code}-${String(nextNum).padStart(2,'0')}`;maxNum=nextNum}});
+    }
+  });
+}
+function nextSubpostCode(c){let maxNum=0;for(const p of(c.subposts||[])){if(p.code){const n=parseInt(String(p.code).split('-').pop(),10);if(Number.isFinite(n)&&n>maxNum)maxNum=n}}return `${c.code}-${String(maxNum+1).padStart(2,'0')}`}
+function nextCategoryCode(){let maxNum=0;for(const c of(data.categories||[])){const n=parseInt(c.code,10);if(Number.isFinite(n)&&n>maxNum)maxNum=n}return String((Math.floor(maxNum/10)+1)*10).padStart(3,'0')}
+const catCode=(c,ci)=>c?.code||String((ci+1)*10).padStart(3,'0');
+const subCode=(c,p,si)=>p?.code||`${catCode(c,0)}-${String(si+1).padStart(2,'0')}`;
+
+const save=()=>{
+  if(!data)return;
+  data.updatedAt=new Date().toISOString();
+  try{
+    localStorage.setItem(KEY,JSON.stringify(data));
+    setStatusText('Enregistré ('+sourceSummaryLabel()+') · '+new Date().toLocaleTimeString('fr-FR'));
+    if(syncCfg.autoSync)syncNow(false);
+  }catch(e){setStatusText('Stockage local saturé. Exportez votre sauvegarde.')}
+};
+
+function salaryFor(id){return data.salaryParameters.monthly[id]||{}}
+function provisionsTotal(id){return data.categories.reduce((a,c)=>a+num(c.monthlyProvisions[id]),0)}
+const DEFAULT_EXTRA_INCOMES=[{label:'Repas midi',qty:0,amount:8},{label:'Admission cantine',qty:0,amount:4},{label:'Bienpreter.com',qty:1,amount:0}];
+function ensureExtraIncomes(monthId){
+  if(!data)return[];data.extraIncomes=data.extraIncomes||{};
+  if(!Array.isArray(data.extraIncomes[monthId]))data.extraIncomes[monthId]=DEFAULT_EXTRA_INCOMES.map(x=>({...x}));
+  return data.extraIncomes[monthId];
+}
+function extraIncomeTotal(monthId){return ensureExtraIncomes(monthId).reduce((a,x)=>a+((x.isBankAccount?1:num(x.qty))*num(x.amount)),0)}
+function ensureExtraIncomeTransfers(){if(!data)return[];if(!Array.isArray(data.extraIncomeTransfers))data.extraIncomeTransfers=[];return data.extraIncomeTransfers}
+function extraIncomeEffectiveAmount(monthId,item){const base=num(item.qty)*num(item.amount);const delta=extraIncomeTransferDelta(monthId,item.label);return Math.round((base+delta)*100)/100}
+function extraIncomeTransferDelta(monthId,label){
+  const key=String(label||'').trim().toLowerCase();if(!key)return 0;
+  const item=ensureExtraIncomes(monthId).find(it=>String(it.label||'').trim().toLowerCase()===key);
+  if(item&&item.isBankAccount&&item.afterAmountSynced)return 0;
+  return ensureExtraIncomeTransfers().filter(t=>t.month===monthId&&t.beforeAmount===undefined&&t.toBeforeAmount===undefined)
+    .reduce((a,t)=>{const f=String(t.fromLabel||'').trim().toLowerCase(),to=String(t.toLabel||'').trim().toLowerCase();if(f===key&&to===key)return a;if(f===key)return a-num(t.amount);if(to===key)return a+num(t.amount);return a},0);
+}
+function migrateBankAccountsToCurrentPeriod(){
+  const ms=months();const curIdx=ms.findIndex(m=>m.id===currentMonthId);if(curIdx<=0)return false;
+  const curList=ensureExtraIncomes(currentMonthId);if(curList.some(it=>Boolean(it.isBankAccount)))return false;
+  const prevId=ms[curIdx-1].id;const prevList=ensureExtraIncomes(prevId);const banks=prevList.filter(it=>Boolean(it.isBankAccount));
+  if(!banks.length)return false;
+  banks.forEach(it=>curList.push({...it}));data.extraIncomes[prevId]=prevList.filter(it=>!it.isBankAccount);return true;
+}
+function ensureInvestmentGoals(monthId){if(!data)return[];data.investmentGoals=data.investmentGoals||{};if(!Array.isArray(data.investmentGoals[monthId]))data.investmentGoals[monthId]=[];return data.investmentGoals[monthId]}
+function investmentGoalsTotal(monthId){return ensureInvestmentGoals(monthId).reduce((a,x)=>a+num(x.amount),0)}
+function ensureProjectExpenses(monthId){if(!data)return[];data.projectExpenses=data.projectExpenses||{};if(!Array.isArray(data.projectExpenses[monthId]))data.projectExpenses[monthId]=[];return data.projectExpenses[monthId]}
+function projectExpensesTotal(monthId){return ensureProjectExpenses(monthId).reduce((a,x)=>a+num(x.amount),0)}
+function netSalary(id){return num(salaryFor(id).netAPayer)}
+function computeSoldeMap(){
+  const map={};let carry=0;
+  for(const m of months()){
+    const goals=investmentGoalsTotal(m.id),projExp=projectExpensesTotal(m.id);
+    const withoutGoals=Math.round((netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id))*100)/100;
+    const hasProj=(Math.abs(goals)>0.004)||(Math.abs(carry)>0.004)||(Math.abs(projExp)>0.004);
+    if(!hasProj){map[m.id]={withoutGoals,solde:0};carry=0;}
+    else{const total=Math.round((withoutGoals-goals+projExp+carry)*100)/100;map[m.id]={withoutGoals,solde:total};carry=total<0?total:0;}
+  }
+  return map;
+}
+
+function render(){
+  if(!data){$('#app').innerHTML='<div class="empty">Importez votre fichier de sauvegarde pour afficher votre budget.</div>';return}
+  ensureStableCodes();
+  $('#app').innerHTML=tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():tab==='settings'?settings():suiviBudget();
+  document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  wire();
+}
+
+function suiviBudget(){
+  const ms=months(),idx=Math.max(0,ms.findIndex(m=>m.id===selectedMonth)),vis=ms.slice(idx);
+  const visibleCats=data.categories.filter(c=>!hiddenCatIds.has(c.id));
+  return `<div class="table-wrap" id="budgetTableWrap"><table class="budget-table" id="budgetTable"><thead><tr>
+    <th class="cat-cell">Poste de dépense</th>
+    ${vis.map((m,i)=>`<th colspan="3" class="month-group month-col-${i} ${m.id===currentMonthId?'is-actual-current':''}">${esc(m.label)}</th>`).join('')}
+  </tr></thead><tbody>
+    ${visibleCats.map((c,ci)=>`<tr>
+      <td class="cat-cell"><span class="cat-code">${esc(catCode(c,ci))}</span> - ${esc(c.name)}</td>
+      ${vis.map((m,i)=>`<td class="num month-col-${i}">${fmt(c.monthlyExpenses[m.id])}</td><td class="num month-col-${i}">${fmt(c.monthlyProvisions[m.id])}</td><td class="num month-col-${i}">${fmt(c.monthlyCumulums[m.id])}</td>`).join('')}
+    </tr>`).join('')}
+  </tbody></table></div>`;
+}
+function quickAccess(){return `<div class="card" style="max-width:420px;margin:24px auto;text-align:center"><h3>${esc(monthLabel(selectedMonth))}</h3><p class="muted">Mode Accès Rapide actif.</p></div>`}
+function manageCategories(){return `<div class="card"><h3>Catégories (${data.categories.length})</h3></div>`}
+function settings(){
+  const s=salaryFor(selectedMonth);
+  return `
+  <div class="grid">
+    <div class="card metric pastel-blue"><div class="label">Net versé</div><div class="value">${fmt(s.netAPayer)}</div></div>
+    <div class="card metric pastel-green"><div class="label">Provisions</div><div class="value">${fmt(provisionsTotal(selectedMonth))}</div></div>
+    <div class="card metric pastel-lav"><div class="label">Autres revenus</div><div class="value">${fmt(extraIncomeTotal(selectedMonth))}</div></div>
+    <div class="card metric pastel-yellow"><div class="label">Solde (Prj)</div><div class="value">${fmt(computeSoldeMap()[selectedMonth]?.solde||0)}</div></div>
+  </div>
+  <section class="section card">
+    <h3>Base de données Supabase &amp; Compte Google</h3>
+    <div class="formgrid">
+      <label>Supabase URL<input id="cfgSbUrl" value="${esc(sbCfg.url||'')}" placeholder="https://xxxx.supabase.co"></label>
+      <label>Supabase Anon Key<input id="cfgSbKey" type="password" value="${esc(sbCfg.anonKey||'')}" placeholder="eyJhbGciOi..."></label>
+    </div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+      <button class="primary" id="saveSbCfgBtn">Enregistrer Supabase</button>
+      <button class="pastel-lav-btn" id="pullSbBtn">Charger depuis Supabase</button>
+      <button class="pastel-teal-btn" id="pushSbBtn">Envoyer vers Supabase</button>
+    </p>
+  </section>`;
+}
+
+function wire(){
+  $('#saveSbCfgBtn')?.addEventListener('click',async()=>{
+    sbCfg.url=($('#cfgSbUrl')?.value||'').trim();
+    sbCfg.anonKey=($('#cfgSbKey')?.value||'').trim();
+    saveSbCfg();
+    initSupabaseClient();
+    if(sbClient){
+      const {data:sess}=await sbClient.auth.getSession();
+      sbUser=sess?.session?.user||null;
+      updateAuthUI();
+    }
+    setStatusText('Configuration Supabase enregistrée.');
+  });
+  $('#pullSbBtn')?.addEventListener('click',()=>pullBudgetFromSupabase());
+  $('#pushSbBtn')?.addEventListener('click',()=>pushBudgetToSupabase(true));
+}
+
+function download(obj,name,type){const blob=new Blob([JSON.stringify(obj,null,2)],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+
+$('#googleSignInBtn').onclick=signInWithGoogle;
+$('#continueLocalBtn').onclick=()=>{sbCfg.localOnly=true;saveSbCfg();showMainApp();render();};
+$('#saveAuthSbCfgBtn').onclick=()=>{
+  sbCfg.url=($('#authSbUrl')?.value||'').trim();
+  sbCfg.anonKey=($('#authSbKey')?.value||'').trim();
+  saveSbCfg();
+  initSupabaseClient();
+  setAuthMsg(sbClient?'Config enregistrée. Cliquez sur « Continuer avec Google ».':'URL ou clé invalide.');
+};
+$('#authActionBtn').onclick=async()=>{
+  if(sbUser) await signOutSupabase();
+  else showAuthScreen();
+};
+$('#importBtn').onclick=()=>$('#fileInput').click();
+$('#fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await applyImportedJsonText(await f.text(),f.name,'local')}catch(err){alert('Import impossible : '+err.message)}e.target.value=''};
+$('#exportBtn').onclick=()=>{if(!data)return;save();download(data,'budget.json','application/json')};
+document.querySelectorAll('.nav-tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+
+loadSyncCfg();
+loadSbCfg();
+restoreFsaHandle();
+if($('#authSbUrl')) $('#authSbUrl').value=sbCfg.url||'';
+if($('#authSbKey')) $('#authSbKey').value=sbCfg.anonKey||'';
+
+try{const cached=localStorage.getItem(KEY);if(cached){data=JSON.parse(cached);ensureStableCodes();migrateBankAccountsToCurrentPeriod();selectedMonth=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||'2026-01')}}catch(e){}
+
+(async()=>{
+  const client=initSupabaseClient();
+  if(client){
+    client.auth.onAuthStateChange(async(_event,session)=>{
+      sbUser=session?.user||null;
+      updateAuthUI();
+      if(sbUser){
+        showMainApp();
+        await pullBudgetFromSupabase();
+        render();
+      }else if(!sbCfg.localOnly){
+        showAuthScreen();
+      }
     });
-
-    document.getElementById("btnSignOut").addEventListener("click", async () => {
-      if (!sb) return;
-      await sb.auth.signOut();
-      currentUser = null;
-      toggleAuthUI(false);
-    });
-
-    function toggleAuthUI(loggedIn) {
-      document.getElementById("authSection").classList.toggle("hidden", loggedIn);
-      document.getElementById("appSection").classList.toggle("hidden", !loggedIn);
-      document.getElementById("headerControls").classList.toggle("hidden", !loggedIn);
-      if (loggedIn && currentUser) {
-        document.getElementById("userEmail").textContent = currentUser.email || "Compte connecté";
-        const avatar = currentUser.user_metadata?.avatar_url;
-        const img = document.getElementById("userAvatar");
-        if (avatar) {
-          img.src = avatar;
-          img.classList.remove("hidden");
-        } else {
-          img.classList.add("hidden");
-        }
-      }
+    const {data:sess}=await client.auth.getSession();
+    sbUser=sess?.session?.user||null;
+    updateAuthUI();
+    if(sbUser){
+      showMainApp();
+      await pullBudgetFromSupabase();
+      render();
+      return;
     }
-
-    // SUPABASE CRUD (JSONB)
-    async function loadFromSupabase() {
-      if (!sb || !currentUser) return;
-      setSyncStatus("syncing", "Chargement...");
-      const { data, error } = await sb
-        .from(SUPABASE_TABLE)
-        .select("payload, updated_at")
-        .eq("user_id", currentUser.id)
-        .maybeSingle();
-
-      if (error) {
-        setSyncStatus("err", "Erreur Supabase");
-        showToast("Erreur lecture Supabase : " + error.message, "error");
-        return;
-      }
-
-      if (data && data.payload) {
-        budgetData = data.payload;
-        localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(budgetData));
-        document.getElementById("lastSavedLabel").textContent =
-          "Synchro : " + new Date(data.updated_at).toLocaleString("fr-FR");
-        setSyncStatus("ok", "Synchronisé");
-        showToast("Données MonBudget chargées depuis Supabase.", "success");
-      } else {
-        const cached = localStorage.getItem(LOCAL_CACHE_KEY);
-        if (cached) {
-          try { budgetData = JSON.parse(cached); } catch (_) {}
-        }
-        setSyncStatus("ok", "Nouveau compte");
-        showToast("Aucune sauvegarde cloud trouvée — sauvegarde initiale en cours...");
-        await saveToSupabase(true);
-      }
-
-      ensureActiveMonth();
-      renderAll();
-    }
-
-    async function saveToSupabase(silent = false) {
-      if (!sb || !currentUser) return;
-      setSyncStatus("syncing", "Sauvegarde...");
-      budgetData.metadata = budgetData.metadata || {};
-      budgetData.metadata.updatedAt = new Date().toISOString();
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(budgetData));
-
-      const { data, error } = await sb
-        .from(SUPABASE_TABLE)
-        .upsert(
-          {
-            user_id: currentUser.id,
-            payload: budgetData,
-            updated_at: new Date().toISOString()
-          },
-          { onConflict: "user_id" }
-        )
-        .select("updated_at")
-        .single();
-
-      if (error) {
-        setSyncStatus("err", "Échec sauvegarde");
-        showToast("Erreur sauvegarde Supabase : " + error.message, "error");
-        return;
-      }
-
-      document.getElementById("lastSavedLabel").textContent =
-        "Synchro : " + new Date(data.updated_at).toLocaleString("fr-FR");
-      setSyncStatus("ok", "Synchronisé");
-      if (!silent) showToast("JSON sauvegardé sur Supabase.", "success");
-    }
-
-    function scheduleAutoSave() {
-      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(budgetData));
-      setSyncStatus("syncing", "Modifié...");
-      clearTimeout(autoSaveTimer);
-      autoSaveTimer = setTimeout(() => saveToSupabase(true), 1200);
-    }
-
-    // DONNÉES & RENDU
-    function ensureActiveMonth() {
-      const months = Array.isArray(budgetData.months) ? budgetData.months : [];
-      if (months.length > 0 && !months.some((m) => m.id === activeMonthId)) {
-        activeMonthId = months[0].id;
-      }
-    }
-
-    function getMonthEntry(cat, monthId) {
-      if (cat.monthly && cat.monthly[monthId]) {
-        return cat.monthly[monthId];
-      }
-      return { budget: 0, spent: 0 };
-    }
-
-    function renderAll() {
-      const select = document.getElementById("monthSelect");
-      const months = Array.isArray(budgetData.months) ? budgetData.months : [];
-      select.innerHTML = "";
-      months.forEach((m) => {
-        const opt = document.createElement("option");
-        opt.value = m.id;
-        opt.textContent = m.label || m.excelHeader || m.id;
-        if (m.id === activeMonthId) opt.selected = true;
-        select.appendChild(opt);
-      });
-
-      const activeMonthObj = months.find((m) => m.id === activeMonthId);
-      document.getElementById("activeMonthTitle").textContent =
-        activeMonthObj ? (activeMonthObj.label || activeMonthObj.excelHeader || activeMonthObj.id) : activeMonthId;
-
-      const categories = Array.isArray(budgetData.categories) ? budgetData.categories : [];
-      const tbody = document.getElementById("categoriesTbody");
-      tbody.innerHTML = "";
-
-      let totalBudget = 0;
-      let totalSpent = 0;
-
-      categories.forEach((cat, idx) => {
-        const entry = getMonthEntry(cat, activeMonthId);
-        const b = Number(entry.budget ?? entry.provision ?? 0);
-        const s = Number(entry.spent ?? entry.actual ?? 0);
-        totalBudget += b;
-        totalSpent += s;
-
-        const tr = document.createElement("tr");
-        tr.innerHTML = `
-          <td class="muted">${cat.id || "cat-" + String(idx + 1).padStart(2, "0")}</td>
-          <td>${cat.name || cat.label || "Sans nom"}</td>
-          <td class="num"><input type="number" step="0.01" style="width:110px;text-align:right;" value="${b.toFixed(2)}" data-idx="${idx}" data-field="budget" /></td>
-          <td class="num"><input type="number" step="0.01" style="width:110px;text-align:right;" value="${s.toFixed(2)}" data-idx="${idx}" data-field="spent" /></td>
-          <td class="num" style="color:${b - s >= 0 ? "var(--success)" : "var(--danger)"};font-weight:600;">${eur(b - s)}</td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      tbody.querySelectorAll("input[type='number']").forEach((inp) => {
-        inp.addEventListener("change", (e) => {
-          const i = Number(e.target.dataset.idx);
-          const f = e.target.dataset.field;
-          const val = parseFloat(e.target.value) || 0;
-          const cat = budgetData.categories[i];
-          cat.monthly = cat.monthly || {};
-          cat.monthly[activeMonthId] = cat.monthly[activeMonthId] || { budget: 0, spent: 0 };
-          cat.monthly[activeMonthId][f] = Math.round(val * 100) / 100;
-          renderAll();
-          scheduleAutoSave();
-        });
-      });
-
-      document.getElementById("kpiCategories").textContent = categories.length;
-      document.getElementById("kpiBudget").textContent = eur(totalBudget);
-      document.getElementById("kpiSpent").textContent = eur(totalSpent);
-      const diffEl = document.getElementById("kpiDiff");
-      diffEl.textContent = eur(totalBudget - totalSpent);
-      diffEl.style.color = totalBudget - totalSpent >= 0 ? "var(--success)" : "var(--danger)";
-    }
-
-    // ÉVÉNEMENTS UI
-    document.getElementById("monthSelect").addEventListener("change", (e) => {
-      activeMonthId = e.target.value;
-      renderAll();
-    });
-
-    document.getElementById("btnLoadCloud").addEventListener("click", loadFromSupabase);
-    document.getElementById("btnSaveCloud").addEventListener("click", () => saveToSupabase(false));
-
-    document.getElementById("btnAddCat").addEventListener("click", () => {
-      const inp = document.getElementById("newCatName");
-      const name = inp.value.trim();
-      if (!name) return;
-      const nextNum = (budgetData.categories?.length || 0) + 1;
-      budgetData.categories = budgetData.categories || [];
-      budgetData.categories.push({
-        id: "cat-" + String(nextNum).padStart(2, "0"),
-        name,
-        monthly: { [activeMonthId]: { budget: 0, spent: 0 } }
-      });
-      inp.value = "";
-      renderAll();
-      scheduleAutoSave();
-    });
-
-    document.getElementById("fileImport").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const parsed = JSON.parse(text);
-        budgetData = parsed;
-        ensureActiveMonth();
-        renderAll();
-        await saveToSupabase(false);
-        showToast("Fichier JSON importé et synchronisé sur Supabase.", "success");
-      } catch (err) {
-        showToast("JSON invalide : " + err.message, "error");
-      }
-      e.target.value = "";
-    });
-
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(budgetData, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `MonBudget_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    // INITIALISATION SESSION
-    async function init() {
-      if (!sb) return;
-      const { data: { session } } = await sb.auth.getSession();
-      if (session?.user) {
-        currentUser = session.user;
-        toggleAuthUI(true);
-        await loadFromSupabase();
-      } else {
-        toggleAuthUI(false);
-      }
-
-      sb.auth.onAuthStateChange(async (event, session) => {
-        if (event === "SIGNED_IN" && session?.user) {
-          currentUser = session.user;
-          toggleAuthUI(true);
-          await loadFromSupabase();
-        } else if (event === "SIGNED_OUT") {
-          currentUser = null;
-          toggleAuthUI(false);
-        }
-      });
-    }
-
-    init();
-  </script>
+  }
+  if(sbCfg.localOnly || data){
+    showMainApp();
+    render();
+  }else{
+    showAuthScreen();
+  }
+})();
+})();
+</script>
 </body>
 </html>
