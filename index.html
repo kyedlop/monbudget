@@ -2128,8 +2128,13 @@ function suiviBudget(isForecast=false){
             const pasVal=num(s.prelevementSource);
             const mutVal=num(s.mutuelle);
             const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
-            const soldeVal=soldeInfo.solde;
-            const soldeNoGoal=(soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals;
+            const rawSoldeVal=soldeInfo.solde;
+            let soldeVal=rawSoldeVal;
+            let soldeNoGoal=(soldeInfo.withoutGoals>0.004 && rawSoldeVal<-0.004)?0:soldeInfo.withoutGoals;
+            if(rawSoldeVal>0.004){
+              soldeNoGoal=Math.round((soldeNoGoal+rawSoldeVal)*100)/100;
+              soldeVal=0;
+            }
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
@@ -4478,43 +4483,50 @@ try{
     if(migrated) save();
     $('#status').textContent='Données restaurées depuis le stockage local de cet appareil.';
   }
-}catch(e){$('#status').textContent='Le stockage local n’a pas pu être restauré.'}
+}catch(e){$('#status').textContent='Le stockage local n’a pas pu être lu.'}
 
 (async()=>{
   if(!getSupabaseFactory()) await loadSupabaseSdkFallback();
   const client=initSupabaseClient();
-  let sessionUser=null;
   if(client){
-    client.auth.onAuthStateChange(async(_event,session)=>{
+    const {data:sess}=await client.auth.getSession();
+    sbUser=sess?.session?.user||null;
+    if(sbUser){
+      updateAuthUI();
+      showMainApp();
+      render();
+      await pullBudgetFromSupabase();
+    }else if(sbCfg.localOnly){
+      updateAuthUI();
+      showMainApp();
+      render();
+    }else{
+      showAuthScreen();
+    }
+    client.auth.onAuthStateChange(async(event,session)=>{
+      const prevId=sbUser?.id||null;
       sbUser=session?.user||null;
       updateAuthUI();
       if(sbUser){
-        sbCfg.localOnly=false;
-        saveSbCfg();
         showMainApp();
-        await pullBudgetFromSupabase();
-        render();
-      }else if(!sbCfg.localOnly){
+        if(prevId!==sbUser.id || event==='SIGNED_IN'){
+          render();
+          await pullBudgetFromSupabase();
+        }
+      }else if(!sbCfg.localOnly && event==='SIGNED_OUT'){
         showAuthScreen();
       }
     });
-    const {data:sess,error}=await client.auth.getSession();
-    if(!error) sessionUser=sess?.session?.user||null;
-  }
-  sbUser=sessionUser;
-  updateAuthUI();
-  if(sbUser){
-    showMainApp();
-    await pullBudgetFromSupabase();
-    render();
-    return;
-  }
-  if(sbCfg.localOnly===true){
+  }else if(sbCfg.localOnly){
+    updateAuthUI();
     showMainApp();
     render();
-    return;
+  }else{
+    showAuthScreen();
   }
-  showAuthScreen();
 })();
+
 })();
-</script></body></html>
+</script>
+</body>
+</html>
