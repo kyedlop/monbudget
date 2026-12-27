@@ -3523,7 +3523,7 @@ function openBankIncomeModal(monthId, itemIdx){
       $('#bankInLabel').focus();
       $('#cancelModalBtn').onclick=closeModal;
       $('#confirmBankInBtn').onclick=()=>{
-        const inLbl=$('#bankInLabel').value.trim()||'Entrée d'argent';
+        const inLbl=$('#bankInLabel').value.trim()||'Entrée d\'argent';
         const amount=Math.round((Number(String($('#bankInAmount').value).replace(',','.'))||0)*100)/100;
         const dt=$('#bankInDateTime').value||nowDateTimeLocal();
         if(!Number.isFinite(amount)||amount<=0){alert('Saisissez un montant positif.');return}
