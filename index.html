@@ -2059,8 +2059,13 @@ function suiviBudget(isForecast=false){
               ${(()=>{
                 const gItems=ensureInvestmentGoals(m.id);
                 const gSum=investmentGoalsTotal(m.id);
-                const soldeVal=(computeSoldeMap()[m.id]?.solde)||0;
-                const carried=Math.abs(soldeVal)>0.004 ? getCarriedProjects(m.id) : [];
+                const carried=getCarriedProjects(m.id).filter(cp=>{
+                  const peList=getProjectExpensesUpTo(m.id, cp.srcGoalIdx, cp.label);
+                  const spentUpTo=peList.reduce((a,x)=>a+num(x.it.amount),0);
+                  const budgetUpTo=getProjectBudgetUpTo(m.id, cp.srcGoalIdx, cp.label);
+                  const remaining=Math.round((budgetUpTo-spentUpTo)*100)/100;
+                  return Math.abs(remaining)>0.004;
+                });
                 return `<div class="goal-section">
                   <div class="goal-list">
                     ${gItems.map((g,gidx)=>{
@@ -2408,11 +2413,11 @@ function dashboardView(){
   </div>
   <div class="dash-grid">
     <div class="dash-card full">
-      <h3><span>Entrées vs Sorties (Dépenses &amp; Provisions)</span><span class="muted" style="font-size:11.5px;font-weight:500">Toutes les périodes</span></h3>
+      <h3><span>Entrées vs Sorties (Dépenses &amp; Provisions)</span><span class="muted" style="font-size:11.5px;font-weight:500">6 mois (M−2 à M+3)</span></h3>
       <div class="dash-chart-wrap"><canvas id="chartInOut"></canvas></div>
     </div>
     <div class="dash-card full">
-      <h3><span>Évolution du Solde (Prj) et du Solde hors projets</span><span class="muted" style="font-size:11.5px;font-weight:500">Tendance cumulée</span></h3>
+      <h3><span>Évolution du Solde (Prj) et du Solde hors projets</span><span class="muted" style="font-size:11.5px;font-weight:500">6 mois (M−2 à M+3)</span></h3>
       <div class="dash-chart-wrap"><canvas id="chartSoldePrj"></canvas></div>
     </div>
     <div class="dash-card">
@@ -2429,13 +2434,17 @@ function renderDashboardCharts(){
   destroyDashCharts();
   if(tab!=='dashboard' || typeof Chart==='undefined' || !data) return;
   const ms=months();
-  const labels=ms.map(m=>m.label);
   const sMap=computeSoldeMap();
   const curId=ms.some(m=>m.id===selectedMonth)?selectedMonth:(ms[0]?.id||currentMonthId);
+  const nowIdx=ms.findIndex(m=>m.id===currentMonthId);
+  const baseIdx=nowIdx>=0?nowIdx:Math.max(0,ms.findIndex(m=>m.id===curId));
+  const startIdx=Math.max(0,baseIdx-2);
+  const chartMs=ms.slice(startIdx,startIdx+6);
+  const labels=chartMs.map(m=>m.label);
 
-  const inArr=ms.map(m=>Math.round((netSalary(m.id)+extraIncomeTotal(m.id))*100)/100);
-  const expArr=ms.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[m.id]),0)*100)/100);
-  const provArr=ms.map(m=>Math.round(provisionsTotal(m.id)*100)/100);
+  const inArr=chartMs.map(m=>Math.round((netSalary(m.id)+extraIncomeTotal(m.id))*100)/100);
+  const expArr=chartMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[m.id]),0)*100)/100);
+  const provArr=chartMs.map(m=>Math.round(provisionsTotal(m.id)*100)/100);
 
   const ctx1=$('#chartInOut');
   if(ctx1){
@@ -2453,8 +2462,8 @@ function renderDashboardCharts(){
     });
   }
 
-  const soldePrjArr=ms.map(m=>Math.round(((sMap[m.id]?.solde)||0)*100)/100);
-  const soldeNoGoalArr=ms.map(m=>Math.round(((sMap[m.id]?.withoutGoals)||0)*100)/100);
+  const soldePrjArr=chartMs.map(m=>Math.round(((sMap[m.id]?.solde)||0)*100)/100);
+  const soldeNoGoalArr=chartMs.map(m=>Math.round(((sMap[m.id]?.withoutGoals)||0)*100)/100);
   const ctx2=$('#chartSoldePrj');
   if(ctx2){
     dashCharts.solde=new Chart(ctx2,{
@@ -4428,7 +4437,7 @@ async function pushBudgetToSupabase(immediate=false){
         updated_at:nowIso
       },{onConflict:'user_id'});
     if(error) throw error;
-    setStatusText('Supabase OK · '+new Date().toLocaleTimeString('fr-FR'));
+    setStatusText('Dernière mise à jour à '+new Date().toLocaleTimeString('fr-FR'));
     return true;
   }catch(err){
     setStatusText('Local OK (erreur Supabase : '+err.message+')');
