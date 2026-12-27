@@ -290,11 +290,22 @@ th.extra-income-hdr.is-actual-current{
 .ei-list{display:grid;gap:3px}
 .ei-row{
   display:grid;
-  grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;
+  grid-template-columns:18px minmax(78px,1fr) 28px 54px 72px 18px;
   gap:3px;
   align-items:center;
   width:100%;
   font-variant-numeric:tabular-nums;
+}
+.ei-tr-btn{
+  padding:0!important;
+  min-width:16px!important;
+  height:16px!important;
+  font-size:10px!important;
+  line-height:1!important;
+  border-radius:4px!important;
+  background:var(--lav)!important;
+  color:var(--lav-ink)!important;
+  justify-self:start;
 }
 .ei-row input{
   padding:2px 4px;
@@ -327,7 +338,7 @@ th.extra-income-hdr.is-actual-current{
 }
 .ei-footer{
   display:grid;
-  grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;
+  grid-template-columns:18px minmax(78px,1fr) 28px 54px 72px 18px;
   gap:3px;
   align-items:center;
   width:100%;
@@ -335,7 +346,7 @@ th.extra-income-hdr.is-actual-current{
   font-variant-numeric:tabular-nums;
 }
 .ei-footer-left{
-  grid-column:1 / 4;
+  grid-column:1 / 5;
   display:flex;
   align-items:center;
   justify-content:space-between;
@@ -876,11 +887,11 @@ input[type="number"]{
   padding-right:4px;
 }
 .forecast-table .ei-row{
-  grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;
+  grid-template-columns:18px minmax(78px,1fr) 28px 54px 72px 18px;
   gap:2px;
 }
 .forecast-table .ei-footer{
-  grid-template-columns:minmax(84px,1fr) 28px 54px 72px 18px;
+  grid-template-columns:18px minmax(78px,1fr) 28px 54px 72px 18px;
   gap:2px;
 }
 .forecast-table .ei-row input{
@@ -1250,6 +1261,25 @@ function ensureExtraIncomes(monthId){
 function extraIncomeTotal(monthId){
   const list=ensureExtraIncomes(monthId);
   return list.reduce((a,x)=>a+(num(x.qty)*num(x.amount)),0);
+}
+function ensureExtraIncomeTransfers(){
+  if(!data) return [];
+  if(!Array.isArray(data.extraIncomeTransfers)) data.extraIncomeTransfers=[];
+  return data.extraIncomeTransfers;
+}
+function extraIncomeTransferDelta(monthId, label){
+  const key=String(label||'').trim().toLowerCase();
+  if(!key) return 0;
+  return ensureExtraIncomeTransfers()
+    .filter(t=>t.month===monthId)
+    .reduce((a,t)=>{
+      const f=String(t.fromLabel||'').trim().toLowerCase();
+      const to=String(t.toLabel||'').trim().toLowerCase();
+      if(f===key && to===key) return a;
+      if(f===key) return a-num(t.amount);
+      if(to===key) return a+num(t.amount);
+      return a;
+    },0);
 }
 
 function ensureInvestmentGoals(monthId){
@@ -1761,13 +1791,20 @@ function suiviBudget(isForecast=false){
             const eiSum=extraIncomeTotal(m.id);
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="ei-list">
-                ${items.map((it,idx)=>`<div class="ei-row">
-                  <input type="text" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="label" value="${esc(it.label)}" placeholder="Libellé" title="Libellé">
+                ${items.map((it,idx)=>{
+                  const baseSub=num(it.qty)*num(it.amount);
+                  const trDelta=extraIncomeTransferDelta(m.id, it.label);
+                  const effSub=Math.round((baseSub+trDelta)*100)/100;
+                  const trTitle=Math.abs(trDelta)>0.004?`Calculé : ${fmt(baseSub)} | Transferts : ${trDelta>0?'+':''}${fmt(trDelta)}`:`Calculé : ${fmt(baseSub)}`;
+                  return `<div class="ei-row">
+                  <button type="button" class="ei-tr-btn" data-ei-transfer="${esc(m.id)}" data-ei-idx="${idx}" title="Transférer un montant depuis « ${esc(it.label||'Libellé')} »" aria-label="Transférer">⇄</button>
+                  <input type="text" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="label" value="${esc(it.label)}" placeholder="Libellé" title="Double-cliquez pour voir l'historique des transferts">
                   <input type="number" class="ei-num" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${String(it.label||'').trim().toLowerCase()==='bienpreter.com'?1:Math.round(num(it.qty))}" ${String(it.label||'').trim().toLowerCase()==='bienpreter.com'?'readonly':''} title="Nb occurrences">
                   <input type="number" class="ei-num" step="0.01" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="amount" value="${num(it.amount).toFixed(2)}" title="Montant unitaire (€)">
-                  <span class="ei-sub">${fmt(num(it.qty)*num(it.amount))}</span>
+                  <span class="ei-sub" title="${esc(trTitle)}">${fmt(effSub)}</span>
                   <button type="button" class="ei-del" data-ei-del="${esc(m.id)}" data-ei-idx="${idx}" title="Supprimer la ligne">×</button>
-                </div>`).join('')}
+                </div>`;
+                }).join('')}
               </div>
               <div class="ei-footer">
                 <div class="ei-footer-left">
@@ -2160,7 +2197,21 @@ function deletePeriod(monthId){
   const idx=ms.findIndex(m=>m.id===monthId);
   if(idx<0)return;
   const label=monthLabel(monthId);
-  if(!confirm(`Supprimer la période « ${label} » ? Les montants Cumulé des autres périodes ne seront pas modifiés.`))return;
+  const soldeVal=(computeSoldeMap()[monthId]?.solde)||0;
+  const carried=Math.abs(soldeVal)>0.004 ? getCarriedProjects(monthId) : [];
+  const activeProjects=carried.map(cp=>{
+    const peList=getProjectExpensesUpTo(monthId, cp.srcGoalIdx, cp.label);
+    const spentUpTo=peList.reduce((a,x)=>a+num(x.it.amount),0);
+    const budgetUpTo=getProjectBudgetUpTo(monthId, cp.srcGoalIdx, cp.label);
+    const remaining=Math.round((budgetUpTo-spentUpTo)*100)/100;
+    return {label:cp.label, remaining};
+  }).filter(p=>p.remaining>0.004);
+  if(activeProjects.length>0){
+    const projDetails=activeProjects.map(p=>`- ${p.label} : ${fmt(p.remaining)} (D)`).join('\n');
+    if(!confirm(`Attention : la période « ${label} » contient un ou plusieurs projets toujours actifs :\n${projDetails}\n\nVoulez-vous vraiment supprimer cette période ?`))return;
+  }else{
+    if(!confirm(`Supprimer la période « ${label} » ? Les montants Cumulé des autres périodes ne seront pas modifiés.`))return;
+  }
 
   if(idx===0){
     for(const c of data.categories){
@@ -2182,6 +2233,7 @@ function deletePeriod(monthId){
   data.transactions=(data.transactions||[]).filter(t=>t.month!==monthId);
   data.transfers=(data.transfers||[]).filter(t=>t.month!==monthId);
   data.cumulAdjustmentHistory=(data.cumulAdjustmentHistory||[]).filter(a=>a.month!==monthId);
+  data.extraIncomeTransfers=(data.extraIncomeTransfers||[]).filter(t=>t.month!==monthId);
 
   if(selectedMonth===monthId){
     selectedMonth=data.months[Math.min(idx,data.months.length-1)].id;
@@ -2778,6 +2830,12 @@ function wire(){
     save();
     render();
   }));
+  document.querySelectorAll('[data-ei-transfer]').forEach(btn=>btn.addEventListener('click',()=>{
+    openExtraIncomeTransferModal(btn.dataset.eiTransfer, Number(btn.dataset.eiIdx));
+  }));
+  document.querySelectorAll('[data-ei-field="label"]').forEach(inp=>inp.addEventListener('dblclick',()=>{
+    openExtraIncomeTransferHistoryModal(inp.dataset.eiMonth, Number(inp.dataset.eiIdx));
+  }));
 
   document.querySelectorAll('[data-goal-month]').forEach(inp=>inp.addEventListener('change',()=>{
     const mid=inp.dataset.goalMonth, idx=Number(inp.dataset.goalIdx), field=inp.dataset.goalField;
@@ -3287,6 +3345,128 @@ function addTransfer(){
   );
 }
 
+
+function openExtraIncomeTransferModal(monthId, fromIdx){
+  const list=ensureExtraIncomes(monthId);
+  const fromItem=list[fromIdx];
+  if(!fromItem) return;
+  const fromLabel=String(fromItem.label||'').trim()||`Ligne ${fromIdx+1}`;
+  const defaultAmt=Math.round(((num(fromItem.qty)*num(fromItem.amount))+extraIncomeTransferDelta(monthId, fromItem.label))*100)/100;
+  const opts=list.map((it,i)=>{
+    const lbl=String(it.label||'').trim()||`Ligne ${i+1}`;
+    return `<option value="${i}" ${i===fromIdx?'selected':''}>${esc(lbl)}</option>`;
+  }).join('');
+  openModal(
+    `Transférer entre libellés · ${monthLabel(monthId)}`,
+    `<div class="formgrid">
+      <div class="transfer-cats-row">
+        <label>Libellé de départ<select id="eiFromIdx">${opts}</select></label>
+        <button type="button" class="swap-btn" id="eiSwapBtn" title="Inverser départ et arrivée" aria-label="Inverser départ et arrivée">⇄</button>
+        <label>Libellé d’arrivée<select id="eiToIdx">${opts}</select></label>
+      </div>
+      <label style="grid-column:1 / -1">Montant (€)<input id="eiTrAmount" type="number" step="0.01" min="0.01" value="${defaultAmt>0?defaultAmt.toFixed(2):''}" placeholder="0,00"></label>
+      <label style="grid-column:1 / -1">Date et heure<input id="eiTrDateTime" type="datetime-local" value="${nowDateTimeLocal()}"></label>
+    </div>`,
+    `<button type="button" class="soft" id="cancelModalBtn">Annuler</button><button type="button" class="primary" id="confirmEiTransferBtn">Valider le transfert</button>`,
+    ()=>{
+      $('#eiFromIdx').value=String(fromIdx);
+      const otherIdx=list.findIndex((_,i)=>i!==fromIdx);
+      if(otherIdx>=0) $('#eiToIdx').value=String(otherIdx);
+      $('#eiSwapBtn').onclick=()=>{
+        const f=$('#eiFromIdx').value, t=$('#eiToIdx').value;
+        $('#eiFromIdx').value=t;
+        $('#eiToIdx').value=f;
+      };
+      $('#eiTrAmount').focus();
+      $('#cancelModalBtn').onclick=closeModal;
+      $('#confirmEiTransferBtn').onclick=()=>{
+        const fIdx=Number($('#eiFromIdx').value);
+        const tIdx=Number($('#eiToIdx').value);
+        const amount=Math.round((Number(String($('#eiTrAmount').value).replace(',','.'))||0)*100)/100;
+        const dt=$('#eiTrDateTime').value||nowDateTimeLocal();
+        if(fIdx===tIdx||!list[fIdx]||!list[tIdx]||!Number.isFinite(amount)||amount<=0){
+          alert('Choisissez deux libellés différents et un montant positif.');
+          return;
+        }
+        const fLbl=String(list[fIdx].label||'').trim()||`Ligne ${fIdx+1}`;
+        const tLbl=String(list[tIdx].label||'').trim()||`Ligne ${tIdx+1}`;
+        ensureExtraIncomeTransfers().push({
+          id:crypto.randomUUID?.()||String(Date.now()),
+          month:monthId,
+          fromLabel:fLbl,
+          toLabel:tLbl,
+          amount,
+          date:dt.replace('T',' '),
+          createdAt:new Date(dt).toISOString()
+        });
+        closeModal();
+        save();
+        render();
+      };
+    }
+  );
+}
+
+function openExtraIncomeTransferHistoryModal(monthId, itemIdx){
+  const list=ensureExtraIncomes(monthId);
+  const item=list[itemIdx];
+  if(!item) return;
+  const lbl=String(item.label||'').trim()||`Ligne ${itemIdx+1}`;
+  const key=lbl.toLowerCase();
+  const renderHist=()=>{
+    const rows=ensureExtraIncomeTransfers().filter(t=>{
+      if(t.month!==monthId) return false;
+      const f=String(t.fromLabel||'').trim().toLowerCase();
+      const to=String(t.toLabel||'').trim().toLowerCase();
+      return f===key || to===key;
+    });
+    return rows.length?`<table class="compact-table" style="min-width:100%;font-size:12px">
+      <thead>
+        <tr>
+          <th>Date &amp; heure</th>
+          <th>Mouvement</th>
+          <th class="num">Montant</th>
+          <th style="text-align:center;width:36px"></th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(t=>{
+          const isOut=String(t.fromLabel||'').trim().toLowerCase()===key;
+          const desc=isOut?`→ ${t.toLabel}`:`← ${t.fromLabel}`;
+          const dt=formatMoveDateTime(t.date, t.createdAt)||'—';
+          return `<tr>
+            <td style="white-space:nowrap">${esc(dt)}</td>
+            <td><span class="pill ${isOut?'transfer-out':'transfer-in'}">${esc(desc)}</span></td>
+            <td class="num ${isOut?'negative':'positive'}"><strong>${isOut?'−':'+'}${fmt(num(t.amount))}</strong></td>
+            <td style="text-align:center"><button type="button" class="danger" style="padding:2px 5px;font-size:11px;line-height:1" data-del-ei-tr="${esc(t.id)}" title="Supprimer ce transfert" aria-label="Supprimer ce transfert">🗑</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>`:`<p class="muted" style="margin:0;font-size:13px">Aucun transfert enregistré pour « ${esc(lbl)} » sur ${esc(monthLabel(monthId))}.</p>`;
+  };
+  const mount=()=>{
+    const body=$('#modalRoot .modal-body');
+    const bind=()=>{
+      body.querySelectorAll('[data-del-ei-tr]').forEach(btn=>btn.addEventListener('click',()=>{
+        if(!confirm('Supprimer ce transfert ?')) return;
+        const id=btn.dataset.delEiTr;
+        data.extraIncomeTransfers=ensureExtraIncomeTransfers().filter(t=>t.id!==id);
+        save();
+        render();
+        body.innerHTML=renderHist();
+        bind();
+      }));
+    };
+    bind();
+    $('#closeEiHistBtn').onclick=closeModal;
+  };
+  openModal(
+    `Historique des transferts · ${lbl} (${monthLabel(monthId)})`,
+    renderHist(),
+    `<button type="button" class="primary" id="closeEiHistBtn">Fermer</button>`,
+    mount
+  );
+}
 
 function openProjectExpensesModal(monthId, goalIdx=0, goalLabel=''){
   const targetId=monthId||selectedMonth;
