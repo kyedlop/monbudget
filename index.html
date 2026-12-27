@@ -1060,7 +1060,16 @@ input[type="number"]{
   max-width:210px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 
+
+/* Tableau de bord */
+.dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.dash-card{background:var(--card);border-radius:16px;padding:16px 18px;box-shadow:var(--shadow);border:1px solid #edf1f8;min-width:0}
+.dash-card.full{grid-column:1 / -1}
+.dash-card h3{margin:0 0 10px;font-size:14.5px;color:#2c3f73;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dash-chart-wrap{position:relative;height:260px;width:100%}
+@media(max-width:850px){.dash-grid{grid-template-columns:1fr}.dash-card.full{grid-column:auto}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen" aria-label="Budget de KYedlop">
@@ -1078,13 +1087,14 @@ input[type="number"]{
   <div class="nav-tabs">
     <button data-tab="quick">Accès Rapide</button>
     <button class="active" data-tab="budget">Suivi</button>
+    <button data-tab="dashboard">Tableau de bord</button>
     <button data-tab="manage-categories">Catégorie</button>
     <button data-tab="settings">Paramètres</button>
     <button data-tab="profile">Profil</button>
   </div>
   <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
   <div class="nav-actions">
-    <span class="user-pill hide" id="userPill"></span>
+    
     <button type="button" class="primary" id="exportBtn" title="Sauvegarder" aria-label="Sauvegarder" style="padding:7px 10px;font-size:15px;line-height:1">💾</button>
     <button type="button" class="soft" id="authActionBtn" title="Connexion Google" aria-label="Connexion Google" style="padding:7px 10px;font-size:15px;line-height:1">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -1770,9 +1780,9 @@ function render(){
   const prevScrollLeft=prevWrap?prevWrap.scrollLeft:0;
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
   ensureStableCodes();
-  if(!['budget','quick','manage-categories','settings','profile'].includes(tab)) tab='budget';
+  if(!['budget','dashboard','quick','manage-categories','settings','profile'].includes(tab)) tab='budget';
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
-  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():tab==='profile'?profileView():settings();
+  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='dashboard'?dashboardView():tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():tab==='profile'?profileView():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   wire();
   const nextWrap=$('#budgetTableWrap');
@@ -1790,6 +1800,7 @@ function render(){
       if(nextTopScroll) nextTopScroll.scrollLeft=targetLeft;
     }
   }
+  if(tab==='dashboard') renderDashboardCharts();
   updateFlyover();
 }
 
@@ -2371,6 +2382,137 @@ function manageCategories(){
   </tbody></table></div>`;
 }
 
+let dashCharts={};
+function destroyDashCharts(){
+  Object.values(dashCharts).forEach(ch=>{try{ch.destroy();}catch(e){}});
+  dashCharts={};
+}
+function dashboardView(){
+  const ms=months();
+  const curId=ms.some(m=>m.id===selectedMonth)?selectedMonth:(ms[0]?.id||currentMonthId);
+  const sMap=computeSoldeMap();
+  const totalIn=netSalary(curId)+extraIncomeTotal(curId);
+  const totalOut=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[curId]),0);
+  const totalProv=provisionsTotal(curId);
+  const soldePrj=(sMap[curId]?.solde)||0;
+  return `<div class="toolbar">
+    <div class="toolbar-actions">
+      <div class="field"><label for="monthSelect">Période de référence</label><select id="monthSelect">${monthOptions(curId, true)}</select></div>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card metric pastel-green"><div class="label">Entrées (${esc(monthLabel(curId))})</div><div class="value">${fmt(totalIn)}</div><div class="sub">Salaire net + autres revenus</div></div>
+    <div class="card metric pastel-pink"><div class="label">Dépenses (${esc(monthLabel(curId))})</div><div class="value">${fmt(totalOut)}</div><div class="sub">Toutes catégories confondues</div></div>
+    <div class="card metric pastel-blue"><div class="label">Provisions (${esc(monthLabel(curId))})</div><div class="value">${fmt(totalProv)}</div><div class="sub">Objectifs mensuels planifiés</div></div>
+    <div class="card metric pastel-yellow"><div class="label">Solde (Prj)</div><div class="value ${soldePrj>0.004?'positive':soldePrj<-0.004?'negative':''}">${fmt(soldePrj)}</div><div class="sub">Cumul avec projets</div></div>
+  </div>
+  <div class="dash-grid">
+    <div class="dash-card full">
+      <h3><span>Entrées vs Sorties (Dépenses &amp; Provisions)</span><span class="muted" style="font-size:11.5px;font-weight:500">Toutes les périodes</span></h3>
+      <div class="dash-chart-wrap"><canvas id="chartInOut"></canvas></div>
+    </div>
+    <div class="dash-card full">
+      <h3><span>Évolution du Solde (Prj) et du Solde hors projets</span><span class="muted" style="font-size:11.5px;font-weight:500">Tendance cumulée</span></h3>
+      <div class="dash-chart-wrap"><canvas id="chartSoldePrj"></canvas></div>
+    </div>
+    <div class="dash-card">
+      <h3><span>Répartition des dépenses (${esc(monthLabel(curId))})</span><span class="muted" style="font-size:11.5px;font-weight:500">Top postes</span></h3>
+      <div class="dash-chart-wrap"><canvas id="chartCatPie"></canvas></div>
+    </div>
+    <div class="dash-card">
+      <h3><span>Provisions vs Dépenses (${esc(monthLabel(curId))})</span><span class="muted" style="font-size:11.5px;font-weight:500">Top 8 postes</span></h3>
+      <div class="dash-chart-wrap"><canvas id="chartProvVsExp"></canvas></div>
+    </div>
+  </div>`;
+}
+function renderDashboardCharts(){
+  destroyDashCharts();
+  if(tab!=='dashboard' || typeof Chart==='undefined' || !data) return;
+  const ms=months();
+  const labels=ms.map(m=>m.label);
+  const sMap=computeSoldeMap();
+  const curId=ms.some(m=>m.id===selectedMonth)?selectedMonth:(ms[0]?.id||currentMonthId);
+
+  const inArr=ms.map(m=>Math.round((netSalary(m.id)+extraIncomeTotal(m.id))*100)/100);
+  const expArr=ms.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[m.id]),0)*100)/100);
+  const provArr=ms.map(m=>Math.round(provisionsTotal(m.id)*100)/100);
+
+  const ctx1=$('#chartInOut');
+  if(ctx1){
+    dashCharts.inOut=new Chart(ctx1,{
+      type:'bar',
+      data:{
+        labels,
+        datasets:[
+          {label:'Entrées',data:inArr,backgroundColor:'rgba(31,122,77,0.75)',borderRadius:6},
+          {label:'Dépenses',data:expArr,backgroundColor:'rgba(185,59,72,0.75)',borderRadius:6},
+          {label:'Provisions',data:provArr,backgroundColor:'rgba(82,111,229,0.65)',borderRadius:6}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}
+    });
+  }
+
+  const soldePrjArr=ms.map(m=>Math.round(((sMap[m.id]?.solde)||0)*100)/100);
+  const soldeNoGoalArr=ms.map(m=>Math.round(((sMap[m.id]?.withoutGoals)||0)*100)/100);
+  const ctx2=$('#chartSoldePrj');
+  if(ctx2){
+    dashCharts.solde=new Chart(ctx2,{
+      type:'line',
+      data:{
+        labels,
+        datasets:[
+          {label:'Solde (Prj)',data:soldePrjArr,borderColor:'#526fe5',backgroundColor:'rgba(82,111,229,0.14)',fill:true,tension:0.3,pointRadius:4},
+          {label:'Solde hors projets',data:soldeNoGoalArr,borderColor:'#1f7a4d',backgroundColor:'transparent',borderDash:[5,4],tension:0.3,pointRadius:3}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}}}
+    });
+  }
+
+  const catExpenses=data.categories
+    .map(c=>({name:c.name,val:Math.round(num(c.monthlyExpenses[curId])*100)/100,prov:Math.round(num(c.monthlyProvisions[curId])*100)/100}))
+    .filter(x=>x.val>0)
+    .sort((a,b)=>b.val-a.val);
+  const topPie=catExpenses.slice(0,8);
+  const restVal=catExpenses.slice(8).reduce((a,x)=>a+x.val,0);
+  if(restVal>0) topPie.push({name:'Autres',val:Math.round(restVal*100)/100});
+  const palette=['#526fe5','#1f7a4d','#e07a5f','#f2cc8f','#81b29a','#7c6fe6','#d96b78','#3d8fa0','#94a3b8'];
+
+  const ctx3=$('#chartCatPie');
+  if(ctx3){
+    dashCharts.pie=new Chart(ctx3,{
+      type:'doughnut',
+      data:{
+        labels:topPie.length?topPie.map(x=>x.name):['Aucune dépense'],
+        datasets:[{data:topPie.length?topPie.map(x=>x.val):[1],backgroundColor:topPie.length?palette:['#e2e8f0'],borderWidth:2,borderColor:'#fff'}]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{boxWidth:12,font:{size:11}}}}}
+    });
+  }
+
+  const topProvExp=data.categories
+    .map(c=>({name:c.name,exp:Math.round(num(c.monthlyExpenses[curId])*100)/100,prov:Math.round(num(c.monthlyProvisions[curId])*100)/100}))
+    .filter(x=>x.exp>0||x.prov>0)
+    .sort((a,b)=>Math.max(b.exp,b.prov)-Math.max(a.exp,a.prov))
+    .slice(0,8);
+
+  const ctx4=$('#chartProvVsExp');
+  if(ctx4){
+    dashCharts.provExp=new Chart(ctx4,{
+      type:'bar',
+      data:{
+        labels:topProvExp.map(x=>x.name.length>14?x.name.slice(0,13)+'…':x.name),
+        datasets:[
+          {label:'Provision',data:topProvExp.map(x=>x.prov),backgroundColor:'rgba(82,111,229,0.65)',borderRadius:5},
+          {label:'Dépense',data:topProvExp.map(x=>x.exp),backgroundColor:'rgba(185,59,72,0.75)',borderRadius:5}
+        ]
+      },
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}
+    });
+  }
+}
+
 function profileView(){
   if(!sbUser){
     return `<section class="section card" style="max-width:520px;margin:24px auto;text-align:center;padding:28px 22px">
@@ -2400,8 +2542,6 @@ function profileView(){
         <tbody>
           <tr><th style="width:42%">Nom complet</th><td>${esc(fullName)}</td></tr>
           <tr><th>Adresse e-mail</th><td>${esc(email)}</td></tr>
-          <tr><th>Fournisseur</th><td>${esc(provider)}</td></tr>
-          <tr><th>Identifiant (UID)</th><td style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">${esc(sbUser.id||'—')}</td></tr>
           <tr><th>Dernière connexion</th><td>${esc(lastSignIn)}</td></tr>
           <tr><th>Compte créé le</th><td>${esc(createdAt)}</td></tr>
         </tbody>
@@ -4166,12 +4306,10 @@ function updateAuthUI(){
   const pill=$('#userPill');
   const btn=$('#authActionBtn');
   const logoutIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
+  if(pill) pill.classList.add('hide');
   if(sbUser){
-    pill?.classList.remove('hide');
-    if(pill) pill.textContent='Google · '+(sbUser.email||'Connecté');
     if(btn){btn.innerHTML=logoutIcon;btn.title='Déconnexion';btn.setAttribute('aria-label','Déconnexion');btn.className='danger';}
   }else{
-    pill?.classList.add('hide');
     if(btn){btn.innerHTML=logoutIcon;btn.title='Connexion Google';btn.setAttribute('aria-label','Connexion Google');btn.className='soft';}
   }
 }
@@ -4260,7 +4398,7 @@ async function pullBudgetFromSupabase(){
       try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
       render();
     }
-    setStatusText('Synchronisé avec Supabase ('+(sbUser.email||'')+') · '+new Date().toLocaleTimeString('fr-FR'));
+    setStatusText('Synchronisé à '+new Date().toLocaleTimeString('fr-FR'));
     return true;
   }
   if(data){
