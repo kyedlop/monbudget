@@ -171,7 +171,7 @@ thead th.cat-cell{z-index:6;background:#f7f9fe}
         <input id="authSbUrl" type="url" placeholder="https://xxxx.supabase.co">
       </label>
       <label>Supabase Anon / Publishable Key
-        <input id="authSbKey" type="password" placeholder="eyJhbGciOi...">
+        <input id="authSbKey" type="password" placeholder="sb_publishable_...">
       </label>
       <button type="button" class="pastel-lav-btn" id="saveAuthSbCfgBtn">Enregistrer la config Supabase</button>
     </div>
@@ -203,9 +203,11 @@ thead th.cat-cell{z-index:6;background:#f7f9fe}
 (()=>{'use strict';
 const KEY='monbudget.data.v1';
 
-/* === Configuration Supabase (modifiable aussi dans Paramètres / écran de connexion) === */
+/* === Configuration Supabase ===
+   - Renseignez DEFAULT_SUPABASE_URL depuis Supabase Dashboard > Project Settings > API.
+   - Ne mettez JAMAIS le Client Secret Google dans ce fichier HTML public. */
 const DEFAULT_SUPABASE_URL='';
-const DEFAULT_SUPABASE_ANON_KEY='';
+const DEFAULT_SUPABASE_ANON_KEY='sb_publishable_AYHuWfNiDLQ1NWgxPPT7BA_yaXMxxyQ';
 const SB_CFG_KEY='monbudget.supabase.cfg.v1';
 const SB_TABLE='user_budgets';
 
@@ -235,8 +237,8 @@ function loadSbCfg(){
     if(raw){
       const parsed=JSON.parse(raw);
       sbCfg={
-        url: parsed.url ?? DEFAULT_SUPABASE_URL,
-        anonKey: parsed.anonKey ?? DEFAULT_SUPABASE_ANON_KEY,
+        url: (parsed.url || DEFAULT_SUPABASE_URL || '').trim(),
+        anonKey: (parsed.anonKey || DEFAULT_SUPABASE_ANON_KEY || '').trim(),
         localOnly: parsed.localOnly === true
       };
     }
@@ -349,7 +351,7 @@ async function signInWithGoogle(){
   saveSbCfg();
   const client=initSupabaseClient();
   if(!client){
-    setAuthMsg('Renseignez d’abord l’URL et la clé Anon Supabase.');
+    setAuthMsg('Renseignez votre Supabase URL (https://xxxx.supabase.co) pour activer Google.');
     return;
   }
   setAuthMsg('Redirection vers Google…');
@@ -484,7 +486,7 @@ function settings(){
     <h3>Base de données Supabase &amp; Compte Google</h3>
     <div class="formgrid">
       <label>Supabase URL<input id="cfgSbUrl" value="${esc(sbCfg.url||'')}" placeholder="https://xxxx.supabase.co"></label>
-      <label>Supabase Anon Key<input id="cfgSbKey" type="password" value="${esc(sbCfg.anonKey||'')}" placeholder="eyJhbGciOi..."></label>
+      <label>Supabase Anon / Publishable Key<input id="cfgSbKey" type="password" value="${esc(sbCfg.anonKey||'')}" placeholder="sb_publishable_..."></label>
     </div>
     <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
       <button class="primary" id="saveSbCfgBtn">Enregistrer Supabase</button>
@@ -520,7 +522,7 @@ $('#saveAuthSbCfgBtn').onclick=()=>{
   sbCfg.anonKey=($('#authSbKey')?.value||'').trim();
   saveSbCfg();
   initSupabaseClient();
-  setAuthMsg(sbClient?'Config enregistrée. Cliquez sur « Continuer avec Google ».':'URL ou clé invalide.');
+  setAuthMsg(sbClient?'Config enregistrée. Cliquez sur « Continuer avec Google ».':'URL Supabase manquante ou invalide.');
 };
 $('#authActionBtn').onclick=async()=>{
   if(sbUser) await signOutSupabase();
