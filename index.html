@@ -2129,7 +2129,7 @@ function suiviBudget(isForecast=false){
             const mutVal=num(s.mutuelle);
             const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
             const soldeVal=soldeInfo.solde;
-            const soldeNoGoal=(soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals;
+            const soldeNoGoal=(soldeInfo.carryIn<-0.004)?Math.max(0,Math.round((soldeInfo.withoutGoals+soldeInfo.carryIn)*100)/100):((soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals);
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
