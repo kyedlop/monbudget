@@ -777,19 +777,23 @@ td.cumul-dbl{cursor:pointer}
   .wrap{padding-top:10px}
 }
 @media(min-width:721px) and (max-width:1180px){
-  .budget-table .month-col-2{display:none!important}
+  .budget-table .month-col-2,.budget-table [class*="month-col-"]:not(.month-col-0):not(.month-col-1){display:none!important}
   .budget-table th,.budget-table td{font-size:13.5px;padding:6px 10px}
   .budget-table th.month-group{font-size:14.5px;padding:7px 8px}
   .budget-table th.subhdr{font-size:12px;padding:5px 8px}
   .budget-table td.num{font-size:13.5px}
   .budget-table .catname{font-size:13.5px}
 }
-body.is-ipad .budget-table .month-col-2{display:none!important}
-body.is-ipad .budget-table th,body.is-ipad .budget-table td{font-size:13.5px;padding:6px 10px}
+body.is-ipad .wrap{max-width:none;padding-left:10px;padding-right:10px}
+body.is-ipad .budget-table{width:100%!important;min-width:0!important;table-layout:fixed}
+body.is-ipad .budget-table [class*="month-col-"]:not(.month-col-0):not(.month-col-1){display:none!important}
+body.is-ipad .budget-table th.cat-cell,body.is-ipad .budget-table td.cat-cell{width:34%;min-width:0}
+body.is-ipad .budget-table th,body.is-ipad .budget-table td{font-size:13.5px;padding:6px 8px}
 body.is-ipad .budget-table th.month-group{font-size:14.5px;padding:7px 8px}
-body.is-ipad .budget-table th.subhdr{font-size:12px;padding:5px 8px}
-body.is-ipad .budget-table td.num{font-size:13.5px}
-body.is-ipad .budget-table .catname{font-size:13.5px}
+body.is-ipad .budget-table th.subhdr{font-size:12px;padding:5px 6px}
+body.is-ipad .budget-table td.num{font-size:13px}
+body.is-ipad .budget-table .catname{font-size:13px}
+body.is-ipad .forecast-top-scroll{display:none}
 @media(max-width:720px){
   .month-col-1,.month-col-2{display:none!important}
   table.budget-table{min-width:0!important}
@@ -1647,7 +1651,7 @@ function suiviBudget(isForecast=false){
   const idx=ms.findIndex(m=>m.id===selectedMonth);
   const canPrev=idx>0;
   const canNext=idx>=0 && idx<ms.length-1;
-  const vis=ms;
+  const vis=ms.slice(idx>=0?idx:0);
   const centerMonth=ms.find(m=>m.id===selectedMonth)||ms[0];
   const centerId=centerMonth?.id||selectedMonth;
   const colSpanMonth=isForecast?2:3;
@@ -3474,7 +3478,7 @@ $('#fileInput').onchange=async e=>{
 };
 $('#exportBtn').onclick=openExportModal;
 document.querySelectorAll('.nav-tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
-const isIpadDevice=/iPad/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const isIpadDevice=/iPad/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints>1);
 if(isIpadDevice) document.body.classList.add('is-ipad');
 const isMobileDevice=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 if(isMobileDevice) tab='quick';
