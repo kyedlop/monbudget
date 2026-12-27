@@ -352,6 +352,35 @@ th.extra-income-hdr.is-actual-current{
 .ei-row.is-bank-row .ei-qty-input{
   display:none;
 }
+.ei-row.is-bank-row input{
+  background:var(--blue)!important;
+  border-color:#93c5fd!important;
+  color:#1e3a8a!important;
+  font-weight:600;
+}
+.ei-row.is-bank-row .ei-sub{
+  color:#1e3a8a!important;
+}
+.ei-label-wrap.has-bank-add input[type="text"]{
+  padding-right:34px!important;
+}
+.ei-add-bank-in-btn{
+  position:absolute;
+  right:18px;
+  top:50%;
+  transform:translateY(-50%);
+  padding:0!important;
+  min-width:14px!important;
+  width:14px!important;
+  height:14px!important;
+  font-size:10px!important;
+  font-weight:700!important;
+  line-height:1!important;
+  border-radius:3px!important;
+  background:var(--green)!important;
+  color:var(--green-ink)!important;
+  z-index:2;
+}
 .ei-row input{
   padding:2px 4px;
   font-size:10.5px;
@@ -1211,6 +1240,7 @@ let selectedTransferCats=[];
 let expandedCats=new Set();
 let hiddenCatIds=new Set();
 let expenseFilterMode='all';
+let expenseFilterMonthId=null;
 let hiddenExpenseCatIds=new Set();
 let activeVariantName=null;
 let showKpiRow=true;
@@ -1750,7 +1780,8 @@ function getSortedCategories(list){
 function passesExpenseFilter(c,centerMonthId){
   if(expenseFilterMode==='all') return true;
   if(expenseFilterMode==='custom') return !hiddenExpenseCatIds.has(c.id);
-  const exp=num(c.monthlyExpenses[centerMonthId]);
+  const targetMid=expenseFilterMonthId||centerMonthId;
+  const exp=num(c.monthlyExpenses[targetMid]);
   if(expenseFilterMode==='nonzero') return Math.abs(exp)>0.004;
   if(expenseFilterMode==='zero') return Math.abs(exp)<=0.004;
   return true;
@@ -1862,9 +1893,10 @@ function suiviBudget(isForecast=false){
                   const isBank=Boolean(it.isBankAccount);
                   const qtyVal=isBank?1:(String(it.label||'').trim().toLowerCase()==='bienpreter.com'?1:Math.round(num(it.qty)));
                   return `<div class="ei-row ${isBank?'is-bank-row':''}">
-                  <div class="ei-label-wrap">
+                  <div class="ei-label-wrap ${isBank?'has-bank-add':''}">
                     <button type="button" class="ei-tr-btn" data-ei-transfer="${esc(m.id)}" data-ei-idx="${idx}" title="Transférer un montant depuis « ${esc(it.label||'Libellé')} »" aria-label="Transférer">⇄</button>
                     <input type="text" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="label" value="${esc(it.label)}" placeholder="Libellé" title="Double-cliquez pour voir l'historique des transferts">
+                    ${isBank?`<button type="button" class="ei-add-bank-in-btn" data-ei-bank-add="${esc(m.id)}" data-ei-idx="${idx}" title="Ajouter une entrée d'argent sur « ${esc(it.label||'Banque')} »" aria-label="Ajouter une entrée d'argent">+</button>`:''}
                     <button type="button" class="ei-bank-btn ${isBank?'is-bank':''}" data-ei-bank="${esc(m.id)}" data-ei-idx="${idx}" title="${isBank?'Compte bancaire (reporté automatiquement sur la période actuelle)':'Marquer comme compte bancaire'}" aria-label="Compte bancaire">🏦</button>
                   </div>
                   <input type="number" class="ei-num ei-qty-input" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${qtyVal}" ${String(it.label||'').trim().toLowerCase()==='bienpreter.com'?'readonly':''} title="Nb occurrences">
@@ -1976,7 +2008,7 @@ function suiviBudget(isForecast=false){
               ${isForecast?'':`<th class="num subhdr month-start month-col-${i} ${curCls} ${isCur?'cur-left':''}">
                 <span class="subhdr-inner">
                   <span>Dépense</span>
-                  <button type="button" class="filter-btn ${expFilterActive?'active':''}" data-filter-expense title="Filtrer la colonne Dépense">⛃</button>
+                  <button type="button" class="filter-btn ${expFilterActive?'active':''}" data-filter-expense="${m?esc(m.id):''}" title="Filtrer la colonne Dépense">⛃</button>
                 </span>
               </th>`}
               <th class="num subhdr ${isForecast?'month-start':''} month-col-${i} ${curCls} ${(isForecast&&isCur)?'cur-left':''}">Provision</th>
@@ -2159,6 +2191,9 @@ function openQuickExpenseModal(){
       <label>Date et heure
         <input id="quickDateTime" type="datetime-local" value="${nowDateTimeLocal()}">
       </label>
+      <label style="grid-column:1 / -1">Déduire de la banque (optionnel)
+        <select id="quickBankSelect">${bankAccountOptions(curId)}</select>
+      </label>
     </div>`,
     `<button type="button" class="soft" id="cancelModalBtn">Annuler</button><button type="button" class="primary" id="confirmQuickExpense">Enregistrer</button>`,
     ()=>{
@@ -2177,8 +2212,20 @@ function openQuickExpenseModal(){
         const dt=$('#quickDateTime').value||nowDateTimeLocal();
         const iso=new Date(dt).toISOString();
         if(!c||!Number.isFinite(amount)||amount===0){alert('Choisissez un poste et un montant non nul.');return}
-        data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()),categoryId:cid,month:curId,date:dt.replace('T',' '),type:'depense',label:'',amount,source:'Accès Rapide',importedAggregate:false,createdAt:iso});
+        const bankLbl=($('#quickBankSelect')?.value||'').trim();
+        data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()),categoryId:cid,month:curId,date:dt.replace('T',' '),type:'depense',label:bankLbl?`Banque: ${bankLbl}`:'',amount,source:'Accès Rapide',importedAggregate:false,createdAt:iso});
         c.monthlyExpenses[curId]=num(c.monthlyExpenses[curId])+amount;
+        if(bankLbl){
+          ensureExtraIncomeTransfers().push({
+            id:crypto.randomUUID?.()||String(Date.now()+1),
+            month:curId,
+            fromLabel:bankLbl,
+            toLabel:`Dépense : ${c.name}`,
+            amount,
+            date:dt.replace('T',' '),
+            createdAt:iso
+          });
+        }
         recalcFrom(curId);
         closeModal();
         save();
@@ -2408,9 +2455,9 @@ function openCatFilterModal(){
   );
 }
 
-function openExpenseFilterModal(){
+function openExpenseFilterModal(monthId=null){
   const vis=getVisibleMonths();
-  const centerId=vis[0]?.id||selectedMonth;
+  const centerId=monthId||expenseFilterMonthId||(months().some(m=>m.id===currentMonthId)?currentMonthId:(vis[0]?.id||selectedMonth));
   const listHtml=data.categories.map((c,ci)=>{
     const exp=num(c.monthlyExpenses[centerId]);
     const checked=expenseFilterMode==='custom'?!hiddenExpenseCatIds.has(c.id):true;
@@ -2436,6 +2483,7 @@ function openExpenseFilterModal(){
       $('#applyExpFilterBtn').onclick=()=>{
         const mode=document.querySelector('input[name="expMode"]:checked')?.value||'all';
         expenseFilterMode=mode;
+        expenseFilterMonthId=(mode==='all')?null:centerId;
         if(mode==='custom'){
           hiddenExpenseCatIds=new Set();
           document.querySelectorAll('[data-fe]').forEach(el=>{
@@ -2715,6 +2763,7 @@ function wire(){
   $('#clearAllFiltersBtn')?.addEventListener('click',()=>{
     hiddenCatIds=new Set();
     expenseFilterMode='all';
+    expenseFilterMonthId=null;
     hiddenExpenseCatIds=new Set();
     activeVariantName=null;
     render();
@@ -2744,7 +2793,7 @@ function wire(){
   $('#sortCatBtn')?.addEventListener('click',cycleCatSort);
   $('#sortCatManageBtn')?.addEventListener('click',cycleCatSort);
   $('#filterCatBtn')?.addEventListener('click',openCatFilterModal);
-  document.querySelectorAll('[data-filter-expense]').forEach(b=>b.addEventListener('click',openExpenseFilterModal));
+  document.querySelectorAll('[data-filter-expense]').forEach(b=>b.addEventListener('click',()=>openExpenseFilterModal(b.dataset.filterExpense||null)));
 
   // Notes
   document.querySelectorAll('[data-edit-note]').forEach(b=>b.addEventListener('click',()=>editNote(b.dataset.editNote)));
@@ -2898,6 +2947,9 @@ function wire(){
     list[idx].isBankAccount=!list[idx].isBankAccount;
     save();
     render();
+  }));
+  document.querySelectorAll('[data-ei-bank-add]').forEach(btn=>btn.addEventListener('click',()=>{
+    openBankIncomeModal(btn.dataset.eiBankAdd, Number(btn.dataset.eiIdx));
   }));
   document.querySelectorAll('[data-ei-del]').forEach(btn=>btn.addEventListener('click',()=>{
     const mid=btn.dataset.eiDel, idx=Number(btn.dataset.eiIdx);
@@ -3271,10 +3323,17 @@ function addCategoryExpense(categoryId,monthId){
       <label>Date et heure
         <input id="catExpenseDateTime" type="datetime-local" value="${nowDateTimeLocal()}">
       </label>
+      <label style="grid-column:1 / -1">Déduire de la banque (optionnel)
+        <select id="catExpenseBankSelect">${bankAccountOptions(targetId)}</select>
+      </label>
     </div>`,
     `<button type="button" class="soft" id="cancelModalBtn">Annuler</button><button type="button" class="primary" id="confirmCategoryExpense">Enregistrer</button>`,
     ()=>{
       $('#catExpenseAmount').focus();
+      $('#catExpensePeriod').addEventListener('change',()=>{
+        const sel=$('#catExpenseBankSelect');
+        if(sel) sel.innerHTML=bankAccountOptions($('#catExpensePeriod').value);
+      });
       $('#cancelModalBtn').onclick=closeModal;
       $('#confirmCategoryExpense').onclick=()=>{
         let mid=$('#catExpensePeriod').value;
@@ -3286,10 +3345,22 @@ function addCategoryExpense(categoryId,monthId){
         let startIdx=months().findIndex(m=>m.id===mid);
         if(startIdx<0){alert('La période doit être présente dans le budget. Ajoutez ce mois si nécessaire.');return}
         let count=Math.min(repeat+1, months().length-startIdx);
+        const bankLbl=($('#catExpenseBankSelect')?.value||'').trim();
         for(let i=0;i<count;i++){
           let m=months()[startIdx+i];
-          data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()+i),categoryId,month:m.id,date:dt.replace('T',' '),type:'depense',label:'',amount,source:'Saisie',importedAggregate:false,createdAt:iso});
+          data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()+i),categoryId,month:m.id,date:dt.replace('T',' '),type:'depense',label:bankLbl?`Banque: ${bankLbl}`:'',amount,source:'Saisie',importedAggregate:false,createdAt:iso});
           c.monthlyExpenses[m.id]=num(c.monthlyExpenses[m.id])+amount;
+          if(bankLbl){
+            ensureExtraIncomeTransfers().push({
+              id:crypto.randomUUID?.()||String(Date.now()+1000+i),
+              month:m.id,
+              fromLabel:bankLbl,
+              toLabel:`Dépense : ${c.name}`,
+              amount,
+              date:dt.replace('T',' '),
+              createdAt:iso
+            });
+          }
         }
         recalcFrom(mid);
         closeModal();
@@ -3421,6 +3492,57 @@ function addTransfer(){
   );
 }
 
+
+
+function bankAccountOptions(monthId){
+  const list=ensureExtraIncomes(monthId);
+  const banks=list.filter(it=>Boolean(it.isBankAccount) && String(it.label||'').trim());
+  return `<option value="">— Aucune banque —</option>`+banks.map(b=>`<option value="${esc(String(b.label).trim())}">${esc(String(b.label).trim())}</option>`).join('');
+}
+
+function openBankIncomeModal(monthId, itemIdx){
+  const list=ensureExtraIncomes(monthId);
+  const item=list[itemIdx];
+  if(!item) return;
+  const bankLabel=String(item.label||'').trim()||`Banque ${itemIdx+1}`;
+  openModal(
+    `Entrée d'argent · ${bankLabel} (${monthLabel(monthId)})`,
+    `<div class="formgrid">
+      <label style="grid-column:1 / -1">Libellé de l'entrée
+        <input id="bankInLabel" type="text" placeholder="Ex. Remboursement, virement…">
+      </label>
+      <label>Montant (€)
+        <input id="bankInAmount" type="number" step="0.01" min="0.01" placeholder="0,00">
+      </label>
+      <label>Date et heure
+        <input id="bankInDateTime" type="datetime-local" value="${nowDateTimeLocal()}">
+      </label>
+    </div>`,
+    `<button type="button" class="soft" id="cancelModalBtn">Annuler</button><button type="button" class="primary" id="confirmBankInBtn">Ajouter</button>`,
+    ()=>{
+      $('#bankInLabel').focus();
+      $('#cancelModalBtn').onclick=closeModal;
+      $('#confirmBankInBtn').onclick=()=>{
+        const inLbl=$('#bankInLabel').value.trim()||'Entrée d'argent';
+        const amount=Math.round((Number(String($('#bankInAmount').value).replace(',','.'))||0)*100)/100;
+        const dt=$('#bankInDateTime').value||nowDateTimeLocal();
+        if(!Number.isFinite(amount)||amount<=0){alert('Saisissez un montant positif.');return}
+        ensureExtraIncomeTransfers().push({
+          id:crypto.randomUUID?.()||String(Date.now()),
+          month:monthId,
+          fromLabel:inLbl,
+          toLabel:bankLabel,
+          amount,
+          date:dt.replace('T',' '),
+          createdAt:new Date(dt).toISOString()
+        });
+        closeModal();
+        save();
+        render();
+      };
+    }
+  );
+}
 
 function openExtraIncomeTransferModal(monthId, fromIdx){
   const list=ensureExtraIncomes(monthId);
