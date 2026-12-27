@@ -1063,27 +1063,13 @@ input[type="number"]{
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-<section id="authScreen" class="auth-screen" aria-label="Connexion Google">
+<section id="authScreen" class="auth-screen" aria-label="Budget de KYedlop">
   <div class="auth-card">
-    <div class="auth-badge">MonBudget · Supabase Cloud</div>
-    <h1>Connexion avec Google</h1>
-    <p>Connectez votre compte Google pour synchroniser automatiquement votre base de données budget sur Supabase.</p>
+    <h1 style="margin-bottom:20px">Budget de KYedlop</h1>
     <button type="button" class="google-btn" id="googleSignInBtn">
       <span>G</span>
       <span>Continuer avec Google</span>
     </button>
-    <div class="auth-divider">ou</div>
-    <button type="button" class="soft" id="continueLocalBtn" style="width:100%">Continuer en mode local (sans connexion)</button>
-
-    <div class="auth-cfg">
-      <label>Supabase URL
-        <input id="authSbUrl" type="url" placeholder="https://xxxx.supabase.co">
-      </label>
-      <label>Supabase Anon / Publishable Key
-        <input id="authSbKey" type="password" placeholder="sb_publishable_...">
-      </label>
-      <button type="button" class="pastel-lav-btn" id="saveAuthSbCfgBtn">Enregistrer la config Supabase</button>
-    </div>
     <div class="auth-msg" id="authMsg"></div>
   </div>
 </section>
@@ -1094,13 +1080,15 @@ input[type="number"]{
     <button class="active" data-tab="budget">Suivi</button>
     <button data-tab="manage-categories">Catégorie</button>
     <button data-tab="settings">Paramètres</button>
+    <button data-tab="profile">Profil</button>
   </div>
   <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
   <div class="nav-actions">
     <span class="user-pill hide" id="userPill"></span>
-    <button type="button" class="soft" id="authActionBtn">Connexion Google</button>
-    <button class="pastel-teal-btn" id="importBtn">Importer Sauvegarde</button>
-    <button class="primary" id="exportBtn">Sauvegarder</button>
+    <button type="button" class="primary" id="exportBtn" title="Sauvegarder" aria-label="Sauvegarder" style="padding:7px 10px;font-size:15px;line-height:1">💾</button>
+    <button type="button" class="soft" id="authActionBtn" title="Connexion Google" aria-label="Connexion Google" style="padding:7px 10px;font-size:15px;line-height:1">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </button>
     <input id="fileInput" type="file" accept=".json,application/json" hidden>
   </div>
 </nav>
@@ -1782,9 +1770,9 @@ function render(){
   const prevScrollLeft=prevWrap?prevWrap.scrollLeft:0;
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
   ensureStableCodes();
-  if(!['budget','quick','manage-categories','settings'].includes(tab)) tab='budget';
+  if(!['budget','quick','manage-categories','settings','profile'].includes(tab)) tab='budget';
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
-  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
+  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():tab==='profile'?profileView():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   wire();
   const nextWrap=$('#budgetTableWrap');
@@ -2383,6 +2371,45 @@ function manageCategories(){
   </tbody></table></div>`;
 }
 
+function profileView(){
+  if(!sbUser){
+    return `<section class="section card" style="max-width:520px;margin:24px auto;text-align:center;padding:28px 22px">
+      <h3 style="margin-top:0">Profil Google</h3>
+      <p class="muted">Vous n’êtes pas connecté avec Google.</p>
+      <button type="button" class="primary" id="profileLoginBtn">Se connecter avec Google</button>
+    </section>`;
+  }
+  const meta=sbUser.user_metadata||{};
+  const avatar=meta.avatar_url||meta.picture||'';
+  const fullName=meta.full_name||meta.name||'Utilisateur Google';
+  const email=sbUser.email||meta.email||'—';
+  const provider=sbUser.app_metadata?.provider||'google';
+  const createdAt=sbUser.created_at?new Date(sbUser.created_at).toLocaleString('fr-FR'):'—';
+  const lastSignIn=sbUser.last_sign_in_at?new Date(sbUser.last_sign_in_at).toLocaleString('fr-FR'):'—';
+  const initials=fullName.split(/\s+/).map(p=>p[0]).join('').slice(0,2).toUpperCase()||'G';
+  return `<section class="section card" style="max-width:560px;margin:18px auto;padding:24px">
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+      ${avatar?`<img src="${esc(avatar)}" alt="Photo de profil" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid #dfe7fb">`:`<div style="width:68px;height:68px;border-radius:50%;background:var(--blue);color:var(--blue-ink);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700">${esc(initials)}</div>`}
+      <div>
+        <h3 style="margin:0 0 4px;font-size:19px">${esc(fullName)}</h3>
+        <div class="muted" style="font-size:13.5px">${esc(email)}</div>
+      </div>
+    </div>
+    <div class="table-wrap" style="box-shadow:none">
+      <table class="compact-table" style="min-width:100%">
+        <tbody>
+          <tr><th style="width:42%">Nom complet</th><td>${esc(fullName)}</td></tr>
+          <tr><th>Adresse e-mail</th><td>${esc(email)}</td></tr>
+          <tr><th>Fournisseur</th><td>${esc(provider)}</td></tr>
+          <tr><th>Identifiant (UID)</th><td style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px">${esc(sbUser.id||'—')}</td></tr>
+          <tr><th>Dernière connexion</th><td>${esc(lastSignIn)}</td></tr>
+          <tr><th>Compte créé le</th><td>${esc(createdAt)}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>`;
+}
+
 function settings(){
   let s=salaryFor(selectedMonth);
   return `${shell('',true)}
@@ -2404,38 +2431,7 @@ function settings(){
     </div>
     <p><button class="primary" id="saveSalary">Appliquer à partir de ce mois</button></p>
   </section>
-  <section class="section card">
-    <h3>Synchronisation &amp; Source mémorisée (iPhone / iPad / PC)</h3>
-    <p class="muted">Source active : <strong>${esc(sourceSummaryLabel())}</strong> · Dernière synchro : <strong>${esc(syncCfg.lastSyncAt?new Date(syncCfg.lastSyncAt).toLocaleString('fr-FR'):'Jamais')}</strong></p>
-    <div class="formgrid">
-      <label style="grid-column:1 / -1">
-        <span><input type="checkbox" id="syncAutoChk" ${syncCfg.autoSync?'checked':''}> Synchroniser automatiquement à chaque modification (PC fichier direct / Drive / OneDrive)</span>
-      </label>
-      <label>Client ID Google Drive (optionnel)<input id="gdriveClientIdInput" value="${esc(syncCfg.gdriveClientId||'')}" placeholder="xxxx.apps.googleusercontent.com"></label>
-      <label>ID fichier Google Drive<input id="gdriveFileIdInput" value="${esc(syncCfg.gdriveFileId||'')}" placeholder="ID du fichier JSON"></label>
-      <label>Client ID OneDrive (optionnel)<input id="onedriveClientIdInput" value="${esc(syncCfg.onedriveClientId||'')}" placeholder="UUID application Azure"></label>
-      <label>ID élément OneDrive<input id="onedriveItemIdInput" value="${esc(syncCfg.onedriveItemId||'')}" placeholder="ID item JSON"></label>
-    </div>
-    <p style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="primary" id="saveSyncCfgBtn">Enregistrer la config</button>
-      <button class="soft" id="connectGDriveBtn">Connecter Google Drive</button>
-      <button class="soft" id="connectOneDriveBtn">Connecter OneDrive</button>
-      <button class="pastel-teal-btn" id="syncNowBtn">Synchroniser maintenant</button>
-    </p>
-  </section>
-  <section class="section card">
-    <h3>Base de données Supabase &amp; Compte Google</h3>
-    <div class="formgrid">
-      <label>Supabase URL<input id="cfgSbUrl" value="${esc(sbCfg.url||'')}" placeholder="https://xxxx.supabase.co"></label>
-      <label>Supabase Anon / Publishable Key<input id="cfgSbKey" type="password" value="${esc(sbCfg.anonKey||'')}" placeholder="sb_publishable_..."></label>
-    </div>
-    <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button class="primary" id="saveSbCfgBtn">Enregistrer Supabase</button>
-      <button class="pastel-lav-btn" id="pullSbBtn">Charger depuis Supabase</button>
-      <button class="pastel-teal-btn" id="pushSbBtn">Envoyer vers Supabase</button>
-    </p>
-  </section>
-</section>`;
+`;
 }
 
 function recalcFrom(start){
@@ -3184,6 +3180,7 @@ function wire(){
 
   document.querySelectorAll('[data-add-expense]').forEach(b=>b.addEventListener('click',()=>addCategoryExpense(b.dataset.addExpense)));
   $('#saveSalary')?.addEventListener('click',saveSalary);
+  $('#profileLoginBtn')?.addEventListener('click',()=>{sbCfg.localOnly=false;saveSbCfg();showAuthScreen();});
   $('#saveSyncCfgBtn')?.addEventListener('click',()=>{
     syncCfg.autoSync=!!$('#syncAutoChk')?.checked;
     syncCfg.gdriveClientId=($('#gdriveClientIdInput')?.value||'').trim();
@@ -4074,7 +4071,7 @@ function download(obj,name,type){
   let blob=new Blob([JSON.stringify(obj,null,2)],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');
   a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-$('#importBtn').onclick=openImportModal;
+if($('#importBtn')) $('#importBtn').onclick=openImportModal;
 $('#fileInput').onchange=async e=>{
   let file=e.target.files[0];if(!file)return;
   try{
@@ -4168,13 +4165,14 @@ function showMainApp(){
 function updateAuthUI(){
   const pill=$('#userPill');
   const btn=$('#authActionBtn');
+  const logoutIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
   if(sbUser){
     pill?.classList.remove('hide');
     if(pill) pill.textContent='Google · '+(sbUser.email||'Connecté');
-    if(btn){btn.textContent='Déconnexion';btn.className='danger';}
+    if(btn){btn.innerHTML=logoutIcon;btn.title='Déconnexion';btn.setAttribute('aria-label','Déconnexion');btn.className='danger';}
   }else{
     pill?.classList.add('hide');
-    if(btn){btn.textContent='Connexion Google';btn.className='soft';}
+    if(btn){btn.innerHTML=logoutIcon;btn.title='Connexion Google';btn.setAttribute('aria-label','Connexion Google');btn.className='soft';}
   }
 }
 async function signInWithGoogle(){
@@ -4303,8 +4301,8 @@ async function pushBudgetToSupabase(immediate=false){
 }
 
 $('#googleSignInBtn').onclick=signInWithGoogle;
-$('#continueLocalBtn').onclick=()=>{sbCfg.localOnly=true;saveSbCfg();showMainApp();render();};
-$('#saveAuthSbCfgBtn').onclick=()=>{
+if($('#continueLocalBtn')) $('#continueLocalBtn').onclick=()=>{sbCfg.localOnly=true;saveSbCfg();showMainApp();render();};
+if($('#saveAuthSbCfgBtn')) $('#saveAuthSbCfgBtn').onclick=()=>{
   sbCfg.url=($('#authSbUrl')?.value||'').trim();
   sbCfg.anonKey=($('#authSbKey')?.value||'').trim();
   saveSbCfg();
