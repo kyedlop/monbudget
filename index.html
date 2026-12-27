@@ -1650,40 +1650,23 @@ function projectExpensesTotal(monthId){
 function computeSoldeMap(){
   const map={};
   const ms=months();
-  let carryPrj=0;
-  let carryPos=0;
+  let carry=0;
   for(const m of ms){
     const goals=investmentGoalsTotal(m.id);
     const projExp=projectExpensesTotal(m.id);
-    const baseWithoutGoals=Math.round((netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id))*100)/100;
-    const withoutGoals=Math.round((baseWithoutGoals+carryPos)*100)/100;
-    const hasProjectImpact=(Math.abs(goals)>0.004) || (Math.abs(carryPrj)>0.004) || (Math.abs(projExp)>0.004);
-    const carryInUsed=Math.round(carryPrj*100)/100;
-    let displayWithoutGoals=withoutGoals;
-    let displaySolde=0;
-    let rawWithGoals=0;
+    const withoutGoals=Math.round((netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id))*100)/100;
+    const hasProjectImpact=(Math.abs(goals)>0.004) || (Math.abs(carry)>0.004) || (Math.abs(projExp)>0.004);
     if(!hasProjectImpact){
-      displaySolde=0;
-      carryPrj=0;
+      map[m.id]={withoutGoals,raw:0,carryIn:0,projExp:0,solde:0};
+      carry=0;
     }else{
       // Une dépense projet effectuée réduit le besoin restant du solde (Prj) :
       // ex. -123368,14 € + 200 € d'achat = -123168,14 €
-      rawWithGoals=Math.round((withoutGoals-goals+projExp)*100)/100;
-      const total=Math.round((rawWithGoals+carryPrj)*100)/100;
-      if(total>0.004){
-        // Quand le montant (Prj) devient positif, il est transféré sur la 1ère ligne et (Prj) passe à 0
-        displayWithoutGoals=total;
-        displaySolde=0;
-        carryPrj=0;
-      }else{
-        displaySolde=total;
-        displayWithoutGoals=(withoutGoals>0.004 && total<-0.004)?0:withoutGoals;
-        carryPrj=total<0?total:0;
-      }
+      const rawWithGoals=Math.round((withoutGoals-goals+projExp)*100)/100;
+      const total=Math.round((rawWithGoals+carry)*100)/100;
+      map[m.id]={withoutGoals,raw:rawWithGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
+      carry=total<0?total:0;
     }
-    // Quand le solde de la 1ère ligne est positif, on l'ajoute au solde de la période suivante (1ère ligne)
-    carryPos=displayWithoutGoals>0.004?displayWithoutGoals:0;
-    map[m.id]={withoutGoals:displayWithoutGoals,raw:rawWithGoals,carryIn:carryInUsed,projExp:Math.round(projExp*100)/100,solde:displaySolde};
   }
   return map;
 }
@@ -2146,7 +2129,7 @@ function suiviBudget(isForecast=false){
             const mutVal=num(s.mutuelle);
             const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
             const soldeVal=soldeInfo.solde;
-            const soldeNoGoal=soldeInfo.withoutGoals;
+            const soldeNoGoal=(soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
