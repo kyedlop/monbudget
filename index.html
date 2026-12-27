@@ -1374,6 +1374,32 @@ function applyBankDebitToExtraIncome(monthId, bankLabel, amount, dateStr, isoStr
   }
 }
 
+function adjustBankBalanceByDelta(monthId, bankLabel, delta){
+  const key=String(bankLabel||'').trim().toLowerCase();
+  if(!key || !Number.isFinite(delta) || Math.abs(delta)<0.0001) return false;
+  const list=ensureExtraIncomes(monthId);
+  const bankItem=list.find(it=>Boolean(it.isBankAccount) && String(it.label||'').trim().toLowerCase()===key);
+  if(!bankItem) return false;
+  const curVal=extraIncomeEffectiveAmount(monthId, bankItem);
+  const newVal=Math.round((curVal+delta)*100)/100;
+  bankItem.qty=1;
+  bankItem.amount=newVal;
+  bankItem.afterAmountSynced=true;
+  return true;
+}
+function revertExtraIncomeTransfer(t){
+  if(!t) return;
+  const amt=num(t.amount);
+  const hasBeforeAfter=(t.beforeAmount!==undefined && t.beforeAmount!==null) || (t.toBeforeAmount!==undefined && t.toBeforeAmount!==null);
+  if(!hasBeforeAfter) return;
+  if(t.fromLabel){
+    adjustBankBalanceByDelta(t.month, t.fromLabel, amt);
+  }
+  if(t.toLabel){
+    adjustBankBalanceByDelta(t.month, t.toLabel, -amt);
+  }
+}
+
 function extraIncomeTransferDelta(monthId, label){
   const key=String(label||'').trim().toLowerCase();
   if(!key) return 0;
@@ -2863,6 +2889,21 @@ function wire(){
     let t=data.transactions.find(x=>x.id===b.dataset.deleteTx);
     if(!t||t.importedAggregate)return;
     if(!confirm('Supprimer cette dépense ?'))return;
+    const lbl=String(t.label||'').trim();
+    if(lbl.toLowerCase().startsWith('banque:')){
+      const bankLbl=lbl.slice(7).trim();
+      const amt=num(t.amount);
+      adjustBankBalanceByDelta(t.month, bankLbl, amt);
+      const tKey=String(t.createdAt||t.date||'');
+      const bankKey=bankLbl.toLowerCase();
+      data.extraIncomeTransfers=ensureExtraIncomeTransfers().filter(tr=>{
+        if(tr.month!==t.month) return true;
+        const sameBank=String(tr.fromLabel||'').trim().toLowerCase()===bankKey;
+        const sameAmt=Math.abs(num(tr.amount)-amt)<0.005;
+        const sameTime=tKey && (String(tr.createdAt||'')===tKey || String(tr.date||'')===String(t.date||''));
+        return !(sameBank && sameAmt && sameTime);
+      });
+    }
     data.transactions=data.transactions.filter(x=>x.id!==t.id);
     rebuildExpense(t.categoryId,t.month);
     recalcFrom(t.month);
@@ -3702,6 +3743,8 @@ function openExtraIncomeTransferHistoryModal(monthId, itemIdx){
       body.querySelectorAll('[data-del-ei-tr]').forEach(btn=>btn.addEventListener('click',()=>{
         if(!confirm('Supprimer ce transfert ?')) return;
         const id=btn.dataset.delEiTr;
+        const tr=ensureExtraIncomeTransfers().find(t=>t.id===id);
+        if(tr) revertExtraIncomeTransfer(tr);
         data.extraIncomeTransfers=ensureExtraIncomeTransfers().filter(t=>t.id!==id);
         save();
         render();
