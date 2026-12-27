@@ -4117,13 +4117,39 @@ function loadSbCfg(){
 function saveSbCfg(){
   try{localStorage.setItem(SB_CFG_KEY,JSON.stringify(sbCfg));}catch(e){}
 }
+function getSupabaseFactory(){
+  if(window.supabase && typeof window.supabase.createClient==='function') return window.supabase.createClient;
+  if(window.supabaseJs && typeof window.supabaseJs.createClient==='function') return window.supabaseJs.createClient;
+  return null;
+}
+function loadSupabaseSdkFallback(){
+  return new Promise(resolve=>{
+    if(getSupabaseFactory()) return resolve(true);
+    const urls=[
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+      'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+    ];
+    let idx=0;
+    const tryNext=()=>{
+      if(idx>=urls.length) return resolve(false);
+      const s=document.createElement('script');
+      s.src=urls[idx++];
+      s.async=true;
+      s.onload=()=>resolve(Boolean(getSupabaseFactory()));
+      s.onerror=tryNext;
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+}
 function initSupabaseClient(){
   sbClient=null;
   const url=(sbCfg.url||'').trim();
   const key=(sbCfg.anonKey||'').trim();
-  if(!url || !key || !window.supabase?.createClient) return null;
-  sbClient=window.supabase.createClient(url,key,{
-    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+  const factory=getSupabaseFactory();
+  if(!url || !key || !factory) return null;
+  sbClient=factory(url,key,{
+    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
   });
   return sbClient;
 }
@@ -4152,23 +4178,54 @@ function updateAuthUI(){
   }
 }
 async function signInWithGoogle(){
-  const url=($('#authSbUrl')?.value||sbCfg.url||'').trim();
-  const key=($('#authSbKey')?.value||sbCfg.anonKey||'').trim();
-  if(url||key){sbCfg.url=url;sbCfg.anonKey=key;saveSbCfg();}
-  sbCfg.localOnly=false;
-  saveSbCfg();
-  const client=initSupabaseClient();
-  if(!client){
-    setAuthMsg('Renseignez votre Supabase URL (https://xxxx.supabase.co) pour activer Google.');
-    return;
+  const btn=$('#googleSignInBtn');
+  if(btn) btn.disabled=true;
+  try{
+    const url=($('#authSbUrl')?.value||sbCfg.url||'').trim();
+    const key=($('#authSbKey')?.value||sbCfg.anonKey||'').trim();
+    if(url||key){sbCfg.url=url;sbCfg.anonKey=key;saveSbCfg();}
+    sbCfg.localOnly=false;
+    saveSbCfg();
+    let client=initSupabaseClient();
+    if(!client){
+      setAuthMsg('Chargement du SDK Supabase…');
+      await loadSupabaseSdkFallback();
+      client=initSupabaseClient();
+    }
+    if(!client){
+      setAuthMsg('SDK Supabase non chargé (vérifiez la connexion réseau ou renseignez URL + clé).');
+      return;
+    }
+    if(window.location.protocol==='file:'){
+      setAuthMsg('Attention : OAuth Google ne fonctionne pas en file://. Ouvrez la page via http:// ou https:// (ex. GitHub Pages).');
+      return;
+    }
+    setAuthMsg('Redirection vers Google…');
+    const redirectTo=window.location.href.split('#')[0].split('?')[0];
+    const {data:oauthData,error}=await client.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo,skipBrowserRedirect:true}
+    });
+    if(error){
+      setAuthMsg('Erreur Google OAuth : '+error.message);
+      return;
+    }
+    if(oauthData?.url){
+      const inIframe=(window.self!==window.top);
+      if(inIframe){
+        const win=window.open(oauthData.url,'_blank','noopener,noreferrer');
+        if(!win) setAuthMsg('Popup bloquée : ouvrez l’application dans un onglet normal (hors aperçu).');
+      }else{
+        window.location.assign(oauthData.url);
+      }
+    }else{
+      setAuthMsg('Aucune URL OAuth retournée par Supabase.');
+    }
+  }catch(err){
+    setAuthMsg('Erreur inattendue : '+(err?.message||err));
+  }finally{
+    if(btn) btn.disabled=false;
   }
-  setAuthMsg('Redirection vers Google…');
-  const redirectTo=window.location.href.split('#')[0].split('?')[0];
-  const {error}=await client.auth.signInWithOAuth({
-    provider:'google',
-    options:{redirectTo}
-  });
-  if(error) setAuthMsg('Erreur Google OAuth : '+error.message);
 }
 async function signOutSupabase(){
   clearTimeout(sbSyncTimer);
@@ -4279,6 +4336,7 @@ try{
 }catch(e){$('#status').textContent='Le stockage local n’a pas pu être restauré.'}
 
 (async()=>{
+  if(!getSupabaseFactory()) await loadSupabaseSdkFallback();
   const client=initSupabaseClient();
   let sessionUser=null;
   if(client){
