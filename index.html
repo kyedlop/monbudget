@@ -353,13 +353,17 @@ th.extra-income-hdr.is-actual-current{
   display:none;
 }
 .ei-row.is-bank-row input{
-  background:var(--blue)!important;
-  border-color:#93c5fd!important;
-  color:#1e3a8a!important;
+  background:#ccfbf1!important;
+  border-color:#14b8a6!important;
+  color:#0f766e!important;
   font-weight:600;
 }
 .ei-row.is-bank-row .ei-sub{
-  color:#1e3a8a!important;
+  color:#0f766e!important;
+  background:#99f6e4;
+  padding:1px 4px;
+  border-radius:4px;
+  font-weight:700;
 }
 .ei-label-wrap.has-bank-add input[type="text"]{
   padding-right:34px!important;
@@ -2151,7 +2155,10 @@ function suiviBudget(isForecast=false){
                 <span class="k-val neg">-${fmt(Math.abs(pasVal))}</span>
                 <span class="k-val neg cumul-dbl" data-dbl-mutuelle="${esc(m.id)}" title="Double-cliquez pour modifier la Mutuelle">-${fmt(Math.abs(mutVal))}</span>
                 <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px;justify-self:end" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
-                <div style="grid-column:1 / 3;text-align:center;font-weight:400;font-size:11px;align-self:center;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}" title="RAD = Provision − Dépense">RAD : ${fmt(radValKpi)}</div>
+                <div style="grid-column:2 / 3;display:flex;flex-direction:column;align-items:center;justify-self:center;line-height:1.25" title="RAD = Provision − Dépense">
+                  <span class="k-lbl">RAD:</span>
+                  <span class="k-val" style="font-weight:400;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(radValKpi)}</span>
+                </div>
                 <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
                   <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
