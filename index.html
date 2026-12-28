@@ -2023,7 +2023,7 @@ function suiviBudget(isForecast=false){
               <div class="top-kpi-strip">
                 <span class="top-kpi-item"><span class="tk-lbl">Dispo:</span><span class="tk-val">${fmt(dispoVal)}</span></span>
                 <span class="top-kpi-item"><span class="tk-lbl">Planifié:</span><span class="tk-val">${fmt(planifieVal)}</span></span>
-                ${racVal>0.004?`<span class="top-kpi-item" title="RAC = Planifié − Dispo"><span class="tk-lbl" style="color:var(--red-ink)">RAC:</span><span class="tk-val" style="color:var(--red-ink)">${fmt(racVal)}</span></span>`:''}
+                ${racVal>0.004?`<span class="top-kpi-item" title="RAC = Planifié − Dispo"><span class="tk-lbl">RAC:</span><span class="tk-val" style="color:var(--red-ink)">${fmt(racVal)}</span></span>`:''}
               </div>
             </th>`;
           }).join('')}
@@ -2037,7 +2037,7 @@ function suiviBudget(isForecast=false){
             const eiSum=extraIncomeTotal(m.id);
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="ei-list">
-                ${items.map((it,idx)=>{
+                ${items.map((it,idx)=>({it,idx})).sort((a,b)=>(b.it.isBankAccount?1:0)-(a.it.isBankAccount?1:0)).map(({it,idx})=>{
                   const baseSub=num(it.qty)*num(it.amount);
                   const trDelta=extraIncomeTransferDelta(m.id, it.label);
                   const effSub=Math.round((baseSub+trDelta)*100)/100;
@@ -2140,6 +2140,9 @@ function suiviBudget(isForecast=false){
             const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
             const soldeVal=soldeInfo.solde;
             const soldeNoGoal=(soldeInfo.carryIn<-0.004)?Math.max(0,Math.round((soldeInfo.withoutGoals+soldeInfo.carryIn)*100)/100):((soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals);
+            const sumExpKpi=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
+            const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
+            const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
@@ -2147,9 +2150,9 @@ function suiviBudget(isForecast=false){
                 <span class="k-lbl">Solde</span>
                 <span class="k-val neg">-${fmt(Math.abs(pasVal))}</span>
                 <span class="k-val neg cumul-dbl" data-dbl-mutuelle="${esc(m.id)}" title="Double-cliquez pour modifier la Mutuelle">-${fmt(Math.abs(mutVal))}</span>
-                <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;row-gap:2px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
-                  <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
-                  <span aria-hidden="true"></span>
+                <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px;justify-self:end" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
+                <div style="grid-column:1 / 3;text-align:center;font-weight:400;font-size:11px;align-self:center;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}" title="RAD = Provision − Dépense">RAD : ${fmt(radValKpi)}</div>
+                <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
                   <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
                 </div>
@@ -2163,7 +2166,6 @@ function suiviBudget(isForecast=false){
             const curCls=isCur?'is-actual-current':'';
             const sumExp=m?data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0):0;
             const sumProv=m?data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0):0;
-            const radVal=Math.round((sumProv-sumExp)*100)/100;
             return `
               ${isForecast?'':`<th class="num subhdr month-start month-col-${i} ${curCls} ${isCur?'cur-left':''}">
                 <span class="subhdr-inner">
@@ -2176,10 +2178,7 @@ function suiviBudget(isForecast=false){
                 <span>Provision</span>
                 ${m?`<span class="subhdr-total tot-prov" title="Somme des provisions de tous les postes de dépense (hors sous-postes)">${fmt(sumProv)}</span>`:''}
               </th>
-              <th class="num subhdr month-col-${i} ${curCls} ${isCur?'cur-right':''}">
-                <span>Cumulé</span>
-                ${m?`<span class="subhdr-total ${radVal<-0.004?'tot-exp':''}" title="RAD = Provision − Dépense">RAD : ${fmt(radVal)}</span>`:''}
-              </th>
+              <th class="num subhdr month-col-${i} ${curCls} ${isCur?'cur-right':''}">Cumulé</th>
             `;
           }).join('')}
         </tr>
