@@ -353,17 +353,29 @@ th.extra-income-hdr.is-actual-current{
   display:none;
 }
 .ei-row.is-bank-row input{
-  background:#ccfbf1!important;
-  border-color:#14b8a6!important;
-  color:#0f766e!important;
+  background:#f0fdfa!important;
+  border-color:#99f6e4!important;
+  color:#115e59!important;
   font-weight:600;
 }
 .ei-row.is-bank-row .ei-sub{
-  color:#0f766e!important;
-  background:#99f6e4;
+  color:#115e59!important;
+  background:#e6f6f4;
   padding:1px 4px;
   border-radius:4px;
-  font-weight:700;
+  font-weight:600;
+}
+.ei-row.is-neg-row input{
+  background:#fef2f2!important;
+  border-color:#fecaca!important;
+  color:#991b1b!important;
+}
+.ei-row.is-neg-row .ei-sub{
+  color:#991b1b!important;
+  background:#fee2e2;
+  padding:1px 4px;
+  border-radius:4px;
+  font-weight:600;
 }
 .ei-label-wrap.has-bank-add input[type="text"]{
   padding-right:34px!important;
@@ -2048,7 +2060,7 @@ function suiviBudget(isForecast=false){
                   const trTitle=Math.abs(trDelta)>0.004?`Calculé : ${fmt(baseSub)} | Transferts : ${trDelta>0?'+':''}${fmt(trDelta)}`:`Calculé : ${fmt(baseSub)}`;
                   const isBank=Boolean(it.isBankAccount);
                   const qtyVal=isBank?1:(String(it.label||'').trim().toLowerCase()==='bienpreter.com'?1:Math.round(num(it.qty)));
-                  return `<div class="ei-row ${isBank?'is-bank-row':''}">
+                  return `<div class="ei-row ${isBank?'is-bank-row':''} ${num(it.amount)<-0.004?'is-neg-row':''}">
                   <div class="ei-label-wrap ${isBank?'has-bank-add':''}">
                     <button type="button" class="ei-tr-btn" data-ei-transfer="${esc(m.id)}" data-ei-idx="${idx}" title="Transférer un montant depuis « ${esc(it.label||'Libellé')} »" aria-label="Transférer">⇄</button>
                     <input type="text" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="label" value="${esc(it.label)}" placeholder="Libellé" title="Double-cliquez pour voir l'historique des transferts">
@@ -2155,7 +2167,7 @@ function suiviBudget(isForecast=false){
                 <span class="k-val neg">-${fmt(Math.abs(pasVal))}</span>
                 <span class="k-val neg cumul-dbl" data-dbl-mutuelle="${esc(m.id)}" title="Double-cliquez pour modifier la Mutuelle">-${fmt(Math.abs(mutVal))}</span>
                 <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px;justify-self:end" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
-                <div style="grid-column:2 / 3;display:flex;flex-direction:column;align-items:center;justify-self:center;line-height:1.25" title="RAD = Provision − Dépense">
+                <div style="grid-column:1 / 3;display:inline-flex;align-items:center;justify-content:center;gap:4px;justify-self:center;background:#e2e8f0;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:1.25" title="RAD = Provision − Dépense">
                   <span class="k-lbl">RAD:</span>
                   <span class="k-val" style="font-weight:400;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(radValKpi)}</span>
                 </div>
