@@ -800,6 +800,41 @@ td.cumul-dbl{cursor:pointer}
 .transfer-flyover .fly-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;font-weight:500}
 .transfer-flyover button.fly-go{background:#526fe5;color:#fff;padding:6px 14px;border-radius:99px;font-size:12.5px}
 .transfer-flyover button.fly-clear{background:rgba(255,255,255,.15);color:#fff;padding:4px 9px;border-radius:99px;font-size:12px}
+.loading-bar-wrap{
+  max-width:420px;
+  margin:28px auto;
+  padding:20px 22px;
+  background:#fff;
+  border:1px solid var(--line);
+  border-radius:16px;
+  box-shadow:var(--shadow);
+  text-align:center;
+}
+.loading-bar-label{
+  font-size:13px;
+  font-weight:600;
+  color:#334155;
+  margin-bottom:10px;
+}
+.loading-bar-track{
+  width:100%;
+  height:10px;
+  background:#e2e8f0;
+  border-radius:999px;
+  overflow:hidden;
+}
+.loading-bar-fill{
+  width:35%;
+  height:100%;
+  border-radius:999px;
+  background:linear-gradient(90deg,#526fe5 0%,#38bdf8 100%);
+  animation:loadingSlide 1.25s ease-in-out infinite;
+}
+@keyframes loadingSlide{
+  0%{transform:translateX(-85%);width:45%;}
+  50%{transform:translateX(110%);width:55%;}
+  100%{transform:translateX(260%);width:45%;}
+}
 .col-period-flyover{
   position:fixed;
   top:54px;
@@ -1144,7 +1179,7 @@ input[type="number"]{
     <input id="fileInput" type="file" accept=".json,application/json" hidden>
   </div>
 </nav>
-<main id="app"><div class="empty">Importez votre fichier de sauvegarde pour afficher votre budget.</div></main>
+<main id="app"><div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label">Chargement en cours…</div><div class="loading-bar-track"><div class="loading-bar-fill"></div></div></div></main>
 </div>
 <div id="flyoverRoot"></div>
 <div id="modalRoot"></div>
@@ -1855,7 +1890,7 @@ document.addEventListener('keydown',e=>{
 });
 
 function render(){
-  if(!data){$('#app').innerHTML='<div class="empty">Importez votre fichier de sauvegarde pour afficher votre budget.</div>';updateFlyover();return}
+  if(!data){$('#app').innerHTML='<div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label">Chargement en cours…</div><div class="loading-bar-track"><div class="loading-bar-fill"></div></div></div>';updateFlyover();return}
   const prevWrap=$('#budgetTableWrap');
   const prevScrollLeft=prevWrap?prevWrap.scrollLeft:0;
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
@@ -2408,8 +2443,14 @@ function openQuickExpenseModal(){
   const variants=Array.isArray(data.filterVariants)?data.filterVariants:[];
   let selectedVarName='';
   if(variants.length>0){
+    const isPhone=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPod/i.test(navigator.userAgent);
+    const workMatch=variants.find(v=>String(v.name||'').trim().toLowerCase()==='travail');
     const activeMatch=activeVariantName && variants.find(v=>v.name===activeVariantName);
-    selectedVarName=activeMatch ? activeMatch.name : variants[0].name;
+    if(isPhone && workMatch){
+      selectedVarName=workMatch.name;
+    }else{
+      selectedVarName=activeMatch ? activeMatch.name : variants[0].name;
+    }
   }
   const buildCatOpts=(varName)=>{
     let list=getSortedCategories(data.categories);
