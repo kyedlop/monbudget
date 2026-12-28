@@ -1024,8 +1024,19 @@ body.is-ipad .forecast-top-scroll{display:none}
   .formgrid{grid-template-columns:1fr}
   .transfer-cats-row{grid-template-columns:1fr;align-items:stretch}
   .swap-btn{justify-self:center;width:44px}
+  .nav-bar{flex-direction:column;align-items:stretch;gap:6px}
+  .nav-actions{justify-content:flex-end;width:100%;order:1}
+  .status-inline{order:2;text-align:center;width:100%;padding:0 4px}
   .nav-tabs{display:none!important}
-  .nav-tabs-select{display:inline-block!important}
+  .nav-tabs-select{display:block!important;width:100%;order:3}
+  .modal-backdrop{padding:8px;align-items:flex-end}
+  .modal{max-width:100%;width:100%;max-height:92dvh;border-radius:18px 18px 12px 12px}
+  .modal-header{padding:11px 14px}
+  .modal-header h3{font-size:14.5px}
+  .modal-body{padding:12px 14px;max-height:66dvh}
+  .modal-body .formgrid{gap:8px}
+  .modal-body input,.modal-body select,.modal-body textarea{padding:6px 8px;font-size:14px}
+  .modal-footer{padding:10px 14px}
   .hist-item{grid-template-columns:minmax(0,1fr) auto 82px 20px;gap:4px}
 }
 
@@ -1191,6 +1202,11 @@ input[type="number"]{
 .dash-card-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .dash-card-hdr h3{margin:0;font-size:14.5px;color:#2c3f73}
 @media(max-width:850px){.dash-grid{grid-template-columns:1fr}.dash-card.full{grid-column:auto}}
+.quick-banks{display:grid;gap:6px;margin:0 auto 18px;text-align:left}
+.quick-bank-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:11px;background:#f0fdfa;border:1px solid #99f6e4;color:#115e59;font-size:13.5px}
+.quick-bank-name{font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.quick-bank-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.quick-bank-amt.neg{color:var(--red-ink)}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -2503,8 +2519,14 @@ function suiviBudget(isForecast=false){
 function quickAccess(){
   const curId=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||selectedMonth);
   const curLabel=monthLabel(curId);
-  return `<div class="card" style="max-width:460px;margin:28px auto;text-align:center;padding:28px 22px">
-    <div class="muted" style="font-size:14px;margin-bottom:16px"><strong>${esc(curLabel)}</strong></div>
+  const banks=ensureExtraIncomes(curId).filter(it=>Boolean(it.isBankAccount) && String(it.label||'').trim());
+  const banksHtml=banks.length?`<div class="quick-banks">${banks.map(it=>{
+    const bal=extraIncomeEffectiveAmount(curId, it);
+    return `<div class="quick-bank-row"><span class="quick-bank-name">🏦 ${esc(String(it.label).trim())}</span><span class="quick-bank-amt ${bal<-0.004?'neg':''}">${fmt(bal)}</span></div>`;
+  }).join('')}</div>`:'';
+  return `<div class="card" style="max-width:460px;margin:18px auto;text-align:center;padding:22px 18px">
+    <div class="muted" style="font-size:14px;margin-bottom:14px"><strong>${esc(curLabel)}</strong></div>
+    ${banksHtml}
     <button type="button" class="pastel-peach-btn" id="quickAddExpenseBtn" style="width:96px;height:96px;border-radius:26px;font-size:40px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 12px 24px rgba(168,87,42,.16)" title="Nouvelle dépense" aria-label="Nouvelle dépense">€</button>
   </div>`;
 }
