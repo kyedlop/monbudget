@@ -1028,7 +1028,9 @@ body.is-ipad .forecast-top-scroll{display:none}
   .nav-actions{justify-content:flex-end;width:100%;order:1}
   .status-inline{order:2;text-align:center;width:100%;padding:0 4px}
   .nav-tabs{display:none!important}
-  .nav-tabs-select{display:block!important;width:100%;order:3}
+  .nav-tabs-select{display:block!important;width:100%;order:3;text-align:center;text-align-last:center}
+  body.is-quick-tab #exportBtn,body.is-quick-tab #authActionBtn{display:none!important}
+  body.is-quick-tab .nav-actions{justify-content:center!important}
   .modal-backdrop{padding:8px;align-items:flex-end}
   .modal{max-width:100%;width:100%;max-height:92dvh;border-radius:18px 18px 12px 12px}
   .modal-header{padding:11px 14px}
@@ -1207,6 +1209,11 @@ input[type="number"]{
 .quick-bank-name{font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .quick-bank-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .quick-bank-amt.neg{color:var(--red-ink)}
+.quick-expense-inline{text-align:left;display:grid;gap:12px}
+.quick-expense-inline .formgrid{grid-template-columns:1fr;gap:10px}
+.quick-expense-inline .formgrid label{color:#46536b;font-weight:600;display:grid;gap:4px;font-size:12.5px}
+.quick-expense-inline input,.quick-expense-inline select{width:100%;padding:8px 10px;font-size:14px;border-radius:10px;border:1.5px solid #dce5f5;background:#fff}
+.quick-expense-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
@@ -1468,6 +1475,7 @@ let expenseFilterMonthId=null;
 let hiddenExpenseCatIds=new Set();
 let activeVariantName=null;
 let showKpiRow=true;
+let showQuickExpenseForm=false;
 let catSortOrder='code-asc'; // 'code-asc', 'code-desc', 'name-asc', 'name-desc'
 
 function nowDateTimeLocal(){
@@ -1982,6 +1990,8 @@ function render(){
   ensureStableCodes();
   if(tab==='profile') tab='settings';
   if(!['budget','quick','manage-categories','settings'].includes(tab)) tab='budget';
+  document.body.classList.toggle('is-quick-tab', tab==='quick');
+  if(tab!=='quick') showQuickExpenseForm=false;
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
   $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
@@ -2519,6 +2529,60 @@ function suiviBudget(isForecast=false){
 function quickAccess(){
   const curId=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||selectedMonth);
   const curLabel=monthLabel(curId);
+  if(showQuickExpenseForm){
+    const variants=Array.isArray(data.filterVariants)?data.filterVariants:[];
+    let selectedVarName='';
+    if(variants.length>0){
+      const isPhone=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPod/i.test(navigator.userAgent);
+      const workMatch=variants.find(v=>String(v.name||'').trim().toLowerCase()==='travail');
+      const activeMatch=activeVariantName && variants.find(v=>v.name===activeVariantName);
+      if(isPhone && workMatch){
+        selectedVarName=workMatch.name;
+      }else{
+        selectedVarName=activeMatch ? activeMatch.name : variants[0].name;
+      }
+    }
+    const buildCatOpts=(varName)=>{
+      let list=getSortedCategories(data.categories);
+      if(varName){
+        const v=variants.find(x=>x.name===varName);
+        if(v){
+          const hSet=new Set(v.hiddenCatIds||[]);
+          list=list.filter(c=>!hSet.has(c.id));
+        }
+      }
+      if(!list.length) return '<option value="">Aucun poste dans cette variante</option>';
+      return list.map((c,ci)=>`<option value="${c.id}">${esc(catCode(c,ci))} - ${esc(c.name||'')}</option>`).join('');
+    };
+    const varOpts=`<option value="" ${!selectedVarName?'selected':''}>Tous les postes</option>`+
+      variants.map(v=>`<option value="${esc(v.name)}" ${selectedVarName===v.name?'selected':''}>${esc(v.name)}</option>`).join('');
+    return `<div class="card" style="max-width:460px;margin:18px auto;text-align:center;padding:22px 18px">
+      <div class="muted" style="font-size:14px;margin-bottom:14px"><strong>${esc(curLabel)}</strong> · Nouvelle dépense</div>
+      <div class="quick-expense-inline">
+        <div class="formgrid">
+          ${variants.length?`<label>Variante
+            <select id="quickVariantSelect">${varOpts}</select>
+          </label>`:''}
+          <label>Poste de dépense
+            <select id="quickCatSelect">${buildCatOpts(selectedVarName)}</select>
+          </label>
+          <label>Montant (€)
+            <input id="quickAmount" type="number" step="0.01" placeholder="0,00">
+          </label>
+          <label>Date et heure
+            <input id="quickDateTime" type="datetime-local" value="${nowDateTimeLocal()}">
+          </label>
+          <label>Déduire de la banque (optionnel)
+            <select id="quickBankSelect">${bankAccountOptions(curId)}</select>
+          </label>
+        </div>
+        <div class="quick-expense-actions">
+          <button type="button" class="soft" id="cancelQuickExpenseBtn">Annuler</button>
+          <button type="button" class="primary" id="confirmQuickExpense">Enregistrer</button>
+        </div>
+      </div>
+    </div>`;
+  }
   const banks=ensureExtraIncomes(curId).filter(it=>Boolean(it.isBankAccount) && String(it.label||'').trim());
   const banksHtml=banks.length?`<div class="quick-banks">${banks.map(it=>{
     const bal=extraIncomeEffectiveAmount(curId, it);
@@ -2529,85 +2593,6 @@ function quickAccess(){
     ${banksHtml}
     <button type="button" class="pastel-peach-btn" id="quickAddExpenseBtn" style="width:96px;height:96px;border-radius:26px;font-size:40px;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 12px 24px rgba(168,87,42,.16)" title="Nouvelle dépense" aria-label="Nouvelle dépense">€</button>
   </div>`;
-}
-
-function openQuickExpenseModal(){
-  const curId=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||selectedMonth);
-  const variants=Array.isArray(data.filterVariants)?data.filterVariants:[];
-  let selectedVarName='';
-  if(variants.length>0){
-    const isPhone=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPod/i.test(navigator.userAgent);
-    const workMatch=variants.find(v=>String(v.name||'').trim().toLowerCase()==='travail');
-    const activeMatch=activeVariantName && variants.find(v=>v.name===activeVariantName);
-    if(isPhone && workMatch){
-      selectedVarName=workMatch.name;
-    }else{
-      selectedVarName=activeMatch ? activeMatch.name : variants[0].name;
-    }
-  }
-  const buildCatOpts=(varName)=>{
-    let list=getSortedCategories(data.categories);
-    if(varName){
-      const v=variants.find(x=>x.name===varName);
-      if(v){
-        const hSet=new Set(v.hiddenCatIds||[]);
-        list=list.filter(c=>!hSet.has(c.id));
-      }
-    }
-    if(!list.length) return '<option value="">Aucun poste dans cette variante</option>';
-    return list.map((c,ci)=>`<option value="${c.id}">${esc(catCode(c,ci))} - ${esc(c.name||'')}</option>`).join('');
-  };
-  const varOpts=`<option value="" ${!selectedVarName?'selected':''}>Tous les postes</option>`+
-    variants.map(v=>`<option value="${esc(v.name)}" ${selectedVarName===v.name?'selected':''}>${esc(v.name)}</option>`).join('');
-  openModal(
-    `Nouvelle dépense · ${esc(monthLabel(curId))}`,
-    `<div class="formgrid">
-      ${variants.length?`<label style="grid-column:1 / -1">Variante
-        <select id="quickVariantSelect">${varOpts}</select>
-      </label>`:''}
-      <label style="grid-column:1 / -1">Poste de dépense
-        <select id="quickCatSelect">${buildCatOpts(selectedVarName)}</select>
-      </label>
-      <label>Montant (€)
-        <input id="quickAmount" type="number" step="0.01" placeholder="0,00">
-      </label>
-      <label>Date et heure
-        <input id="quickDateTime" type="datetime-local" value="${nowDateTimeLocal()}">
-      </label>
-      <label style="grid-column:1 / -1">Déduire de la banque (optionnel)
-        <select id="quickBankSelect">${bankAccountOptions(curId)}</select>
-      </label>
-    </div>`,
-    `<button type="button" class="soft" id="cancelModalBtn">Annuler</button><button type="button" class="primary" id="confirmQuickExpense">Enregistrer</button>`,
-    ()=>{
-      const vSel=$('#quickVariantSelect');
-      if(vSel){
-        vSel.addEventListener('change',()=>{
-          $('#quickCatSelect').innerHTML=buildCatOpts(vSel.value);
-        });
-      }
-      $('#quickAmount').focus();
-      $('#cancelModalBtn').onclick=closeModal;
-      $('#confirmQuickExpense').onclick=()=>{
-        const cid=$('#quickCatSelect').value;
-        const c=cat(cid);
-        const amount=Number(String($('#quickAmount').value).replace(',','.'));
-        const dt=$('#quickDateTime').value||nowDateTimeLocal();
-        const iso=new Date(dt).toISOString();
-        if(!c||!Number.isFinite(amount)||amount===0){alert('Choisissez un poste et un montant non nul.');return}
-        const bankLbl=($('#quickBankSelect')?.value||'').trim();
-        data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()),categoryId:cid,month:curId,date:dt.replace('T',' '),type:'depense',label:bankLbl?`Banque: ${bankLbl}`:'',amount,source:'Accès Rapide',importedAggregate:false,createdAt:iso});
-        c.monthlyExpenses[curId]=num(c.monthlyExpenses[curId])+amount;
-        if(bankLbl){
-          applyBankDebitToExtraIncome(curId, bankLbl, amount, dt.replace('T',' '), iso);
-        }
-        recalcFrom(curId);
-        closeModal();
-        save();
-        render();
-      };
-    }
-  );
 }
 
 function manageCategories(){
@@ -3385,7 +3370,43 @@ function openImportModal(){
 
 function wire(){
   $('#addCategoryManage')?.addEventListener('click',addCategory);
-  $('#quickAddExpenseBtn')?.addEventListener('click',openQuickExpenseModal);
+  $('#quickAddExpenseBtn')?.addEventListener('click',()=>{showQuickExpenseForm=true;render();setTimeout(()=>$('#quickAmount')?.focus(),30);});
+  $('#cancelQuickExpenseBtn')?.addEventListener('click',()=>{showQuickExpenseForm=false;render();});
+  $('#quickVariantSelect')?.addEventListener('change',e=>{
+    const varName=e.target.value;
+    const variants=Array.isArray(data.filterVariants)?data.filterVariants:[];
+    let list=getSortedCategories(data.categories);
+    if(varName){
+      const v=variants.find(x=>x.name===varName);
+      if(v){
+        const hSet=new Set(v.hiddenCatIds||[]);
+        list=list.filter(c=>!hSet.has(c.id));
+      }
+    }
+    const sel=$('#quickCatSelect');
+    if(sel){
+      sel.innerHTML=list.length?list.map((c,ci)=>`<option value="${c.id}">${esc(catCode(c,ci))} - ${esc(c.name||'')}</option>`).join(''):'<option value="">Aucun poste dans cette variante</option>';
+    }
+  });
+  $('#confirmQuickExpense')?.addEventListener('click',()=>{
+    const curId=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||selectedMonth);
+    const cid=$('#quickCatSelect').value;
+    const c=cat(cid);
+    const amount=Number(String($('#quickAmount').value).replace(',','.'));
+    const dt=$('#quickDateTime').value||nowDateTimeLocal();
+    const iso=new Date(dt).toISOString();
+    if(!c||!Number.isFinite(amount)||amount===0){alert('Choisissez un poste et un montant non nul.');return}
+    const bankLbl=($('#quickBankSelect')?.value||'').trim();
+    data.transactions.push({id:crypto.randomUUID?.()||String(Date.now()),categoryId:cid,month:curId,date:dt.replace('T',' '),type:'depense',label:bankLbl?`Banque: ${bankLbl}`:'',amount,source:'Accès Rapide',importedAggregate:false,createdAt:iso});
+    c.monthlyExpenses[curId]=num(c.monthlyExpenses[curId])+amount;
+    if(bankLbl){
+      applyBankDebitToExtraIncome(curId, bankLbl, amount, dt.replace('T',' '), iso);
+    }
+    recalcFrom(curId);
+    showQuickExpenseForm=false;
+    save();
+    render();
+  });
   $('#addMonth')?.addEventListener('click',addMonth);
   $('#monthSelect')?.addEventListener('change',e=>{selectedMonth=e.target.value;render()});
 
