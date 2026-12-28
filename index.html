@@ -68,6 +68,49 @@ button.danger{background:var(--red);color:var(--red-ink)}
 .nav-tabs{display:flex;gap:6px;overflow:auto}
 .nav-tabs button{white-space:nowrap;background:transparent;color:#5f6d86;padding:8px 13px}
 .nav-tabs button.active{background:white;color:#3349a6;box-shadow:0 3px 10px rgba(36,59,100,.1);font-weight:700}
+.nav-tabs-select{
+  display:none;
+  border:1px solid #d5dfef;
+  background:#fff;
+  color:#2c3f73;
+  font-weight:700;
+  font-size:13px;
+  padding:7px 10px;
+  border-radius:10px;
+  min-width:140px;
+}
+.nav-user-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:3px 10px 3px 4px;
+  border-radius:999px;
+  background:#fff;
+  border:1px solid #dce5f5;
+  color:#1e293b;
+  font-size:12.5px;
+  font-weight:600;
+  white-space:nowrap;
+}
+.nav-user-badge img{
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  object-fit:cover;
+  display:block;
+}
+.nav-user-badge .nav-user-initials{
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  background:var(--blue);
+  color:var(--blue-ink);
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  font-size:11px;
+  font-weight:700;
+}
 .nav-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
 .nav-actions button{padding:7px 12px;font-size:12.5px}
 
@@ -824,11 +867,11 @@ td.cumul-dbl{cursor:pointer}
   overflow:hidden;
 }
 .loading-bar-fill{
-  width:35%;
+  width:0%;
   height:100%;
   border-radius:999px;
   background:linear-gradient(90deg,#526fe5 0%,#38bdf8 100%);
-  animation:loadingSlide 1.25s ease-in-out infinite;
+  transition:width .18s ease;
 }
 @keyframes loadingSlide{
   0%{transform:translateX(-85%);width:45%;}
@@ -981,7 +1024,8 @@ body.is-ipad .forecast-top-scroll{display:none}
   .formgrid{grid-template-columns:1fr}
   .transfer-cats-row{grid-template-columns:1fr;align-items:stretch}
   .swap-btn{justify-self:center;width:44px}
-  .nav-tabs button{padding:7px 11px;font-size:12.5px}
+  .nav-tabs{display:none!important}
+  .nav-tabs-select{display:inline-block!important}
   .hist-item{grid-template-columns:minmax(0,1fr) auto 82px 20px;gap:4px}
 }
 
@@ -1169,9 +1213,15 @@ input[type="number"]{
     <button data-tab="manage-categories">Catégorie</button>
     <button data-tab="settings">Paramètres</button>
   </div>
+  <select class="nav-tabs-select" id="navTabSelect" aria-label="Navigation">
+    <option value="quick">Accès Rapide</option>
+    <option value="budget" selected>Suivi</option>
+    <option value="manage-categories">Catégorie</option>
+    <option value="settings">Paramètres</option>
+  </select>
   <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
   <div class="nav-actions">
-    
+    <span id="navUserBadge" class="nav-user-badge hide" aria-label="Profil utilisateur"></span>
     <button type="button" class="primary" id="exportBtn" title="Sauvegarder" aria-label="Sauvegarder" style="padding:7px 10px;font-size:15px;line-height:1">💾</button>
     <button type="button" class="soft" id="authActionBtn" title="Connexion Google" aria-label="Connexion Google" style="padding:7px 10px;font-size:15px;line-height:1">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -1179,7 +1229,7 @@ input[type="number"]{
     <input id="fileInput" type="file" accept=".json,application/json" hidden>
   </div>
 </nav>
-<main id="app"><div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label">Chargement en cours…</div><div class="loading-bar-track"><div class="loading-bar-fill"></div></div></div></main>
+<main id="app"><div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label" id="loadingBarLabel">0%</div><div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill"></div></div></div></main>
 </div>
 <div id="flyoverRoot"></div>
 <div id="modalRoot"></div>
@@ -1889,8 +1939,27 @@ document.addEventListener('keydown',e=>{
   }
 });
 
+let loadingPct=0, loadingTimer=null;
+function setLoadingProgress(pct){
+  loadingPct=Math.max(0,Math.min(100,Math.round(pct)));
+  const lbl=$('#loadingBarLabel');
+  const fill=$('#loadingBarFill');
+  if(lbl) lbl.textContent=loadingPct+'%';
+  if(fill) fill.style.width=loadingPct+'%';
+}
+function startLoadingProgress(start=10){
+  if(loadingTimer) clearInterval(loadingTimer);
+  setLoadingProgress(start);
+  loadingTimer=setInterval(()=>{
+    if(loadingPct<90) setLoadingProgress(loadingPct+Math.max(1,Math.round((90-loadingPct)*0.15)));
+  },140);
+}
+function finishLoadingProgress(){
+  if(loadingTimer){clearInterval(loadingTimer);loadingTimer=null;}
+  setLoadingProgress(100);
+}
 function render(){
-  if(!data){$('#app').innerHTML='<div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label">Chargement en cours…</div><div class="loading-bar-track"><div class="loading-bar-fill"></div></div></div>';updateFlyover();return}
+  if(!data){$('#app').innerHTML='<div class="loading-bar-wrap" role="status" aria-live="polite"><div class="loading-bar-label" id="loadingBarLabel">'+loadingPct+'%</div><div class="loading-bar-track"><div class="loading-bar-fill" id="loadingBarFill" style="width:'+loadingPct+'%"></div></div></div>';updateFlyover();return}
   const prevWrap=$('#budgetTableWrap');
   const prevScrollLeft=prevWrap?prevWrap.scrollLeft:0;
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
@@ -1900,6 +1969,8 @@ function render(){
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
   $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  const tabSel=$('#navTabSelect');
+  if(tabSel) tabSel.value=tab;
   wire();
   const nextWrap=$('#budgetTableWrap');
   const nextTopScroll=$('#forecastTopScroll');
@@ -4552,6 +4623,7 @@ $('#fileInput').onchange=async e=>{
 };
 $('#exportBtn').onclick=openExportModal;
 document.querySelectorAll('.nav-tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
+if($('#navTabSelect')) $('#navTabSelect').onchange=e=>{tab=e.target.value;render()};
 const isIpadDevice=/iPad/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1) || (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints>1);
 if(isIpadDevice) document.body.classList.add('is-ipad');
 const isMobileDevice=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -4635,12 +4707,23 @@ function showMainApp(){
 }
 function updateAuthUI(){
   const pill=$('#userPill');
+  const badge=$('#navUserBadge');
   const btn=$('#authActionBtn');
   const logoutIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
   if(pill) pill.classList.add('hide');
   if(sbUser){
+    if(badge){
+      const meta=sbUser.user_metadata||{};
+      const avatar=meta.avatar_url||meta.picture||'';
+      const fullName=String(meta.given_name||meta.full_name||meta.name||sbUser.email||'').trim();
+      const firstName=fullName.includes('@')?fullName.split('@')[0]:(fullName.split(/\s+/)[0]||'Profil');
+      const initial=(firstName[0]||'G').toUpperCase();
+      badge.innerHTML=(avatar?`<img src="${esc(avatar)}" alt="${esc(firstName)}" referrerpolicy="no-referrer">`:`<span class="nav-user-initials">${esc(initial)}</span>`)+`<span>${esc(firstName)}</span>`;
+      badge.classList.remove('hide');
+    }
     if(btn){btn.innerHTML=logoutIcon;btn.title='Déconnexion';btn.setAttribute('aria-label','Déconnexion');btn.className='danger';}
   }else{
+    if(badge){badge.innerHTML='';badge.classList.add('hide');}
     if(btn){btn.innerHTML=logoutIcon;btn.title='Connexion Google';btn.setAttribute('aria-label','Connexion Google');btn.className='soft';}
   }
 }
@@ -4708,7 +4791,8 @@ async function signOutSupabase(){
 }
 async function pullBudgetFromSupabase(){
   if(!sbClient || !sbUser) return false;
-  setStatusText('Chargement en cours…');
+  startLoadingProgress(15);
+  setStatusText('Synchronisation…');
   const {data:row,error}=await sbClient
     .from(SB_TABLE)
     .select('payload,client_updated_at,updated_at')
@@ -4719,6 +4803,7 @@ async function pullBudgetFromSupabase(){
     return false;
   }
   if(row && row.payload && row.payload.months && row.payload.categories){
+    finishLoadingProgress();
     const remoteMs=new Date(row.client_updated_at||row.updated_at||0).getTime();
     const localMs=data?.updatedAt?new Date(data.updatedAt).getTime():0;
     if(!data || remoteMs>=localMs){
@@ -4732,6 +4817,7 @@ async function pullBudgetFromSupabase(){
     setStatusText('Synchronisé à '+new Date().toLocaleTimeString('fr-FR'));
     return true;
   }
+  finishLoadingProgress();
   if(data){
     await pushBudgetToSupabase(true);
   }else{
