@@ -1097,9 +1097,8 @@ input[type="number"]{
   <div class="nav-tabs">
     <button data-tab="quick">Accès Rapide</button>
     <button class="active" data-tab="budget">Suivi</button>
-    <button data-tab="dashboard">Tableau de bord</button>
     <button data-tab="manage-categories">Catégorie</button>
-    <button data-tab="settings">Profil &amp; Paramètres</button>
+    <button data-tab="settings">Paramètres</button>
   </div>
   <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
   <div class="nav-actions">
@@ -1790,9 +1789,9 @@ function render(){
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
   ensureStableCodes();
   if(tab==='profile') tab='settings';
-  if(!['budget','dashboard','quick','manage-categories','settings'].includes(tab)) tab='budget';
+  if(!['budget','quick','manage-categories','settings'].includes(tab)) tab='budget';
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
-  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='dashboard'?dashboardView():tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
+  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   wire();
   const nextWrap=$('#budgetTableWrap');
@@ -1810,7 +1809,6 @@ function render(){
       if(nextTopScroll) nextTopScroll.scrollLeft=targetLeft;
     }
   }
-  if(tab==='dashboard') renderDashboardCharts();
   updateFlyover();
 }
 
@@ -2020,10 +2018,12 @@ function suiviBudget(isForecast=false){
             if(!m) return `<th colspan="${colSpanMonth}" class="${cls}">—</th>`;
             const dispoVal=netSalary(m.id);
             const planifieVal=provisionsTotal(m.id);
+            const racVal=Math.round((planifieVal-dispoVal)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="top-kpi-strip">
                 <span class="top-kpi-item"><span class="tk-lbl">Dispo:</span><span class="tk-val">${fmt(dispoVal)}</span></span>
                 <span class="top-kpi-item"><span class="tk-lbl">Planifié:</span><span class="tk-val">${fmt(planifieVal)}</span></span>
+                ${racVal>0.004?`<span class="top-kpi-item" title="RAC = Planifié − Dispo"><span class="tk-lbl" style="color:var(--red-ink)">RAC:</span><span class="tk-val" style="color:var(--red-ink)">${fmt(racVal)}</span></span>`:''}
               </div>
             </th>`;
           }).join('')}
@@ -2163,6 +2163,7 @@ function suiviBudget(isForecast=false){
             const curCls=isCur?'is-actual-current':'';
             const sumExp=m?data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0):0;
             const sumProv=m?data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0):0;
+            const radVal=Math.round((sumProv-sumExp)*100)/100;
             return `
               ${isForecast?'':`<th class="num subhdr month-start month-col-${i} ${curCls} ${isCur?'cur-left':''}">
                 <span class="subhdr-inner">
@@ -2175,7 +2176,10 @@ function suiviBudget(isForecast=false){
                 <span>Provision</span>
                 ${m?`<span class="subhdr-total tot-prov" title="Somme des provisions de tous les postes de dépense (hors sous-postes)">${fmt(sumProv)}</span>`:''}
               </th>
-              <th class="num subhdr month-col-${i} ${curCls} ${isCur?'cur-right':''}">Cumulé</th>
+              <th class="num subhdr month-col-${i} ${curCls} ${isCur?'cur-right':''}">
+                <span>Cumulé</span>
+                ${m?`<span class="subhdr-total ${radVal<-0.004?'tot-exp':''}" title="RAD = Provision − Dépense">RAD : ${fmt(radVal)}</span>`:''}
+              </th>
             `;
           }).join('')}
         </tr>
@@ -2754,7 +2758,8 @@ function profileView(){
 
 function settings(){
   let s=salaryFor(selectedMonth);
-  return `${shell('',true)}
+  return `${profileView()}
+  ${shell('',true)}
   <div class="grid">
     <div class="card metric pastel-blue"><div class="label">Net versé</div><div class="value">${fmt(s.netAPayer)}</div></div>
     <div class="card metric pastel-green"><div class="label">Brut versé</div><div class="value">${fmt(num(s.totalBrut)||(num(s.salaireBrut)+num(s.salaireBrut)/12))}</div><div class="sub">Incluant le 13e mois</div></div>
@@ -2773,7 +2778,6 @@ function settings(){
     </div>
     <p><button class="primary" id="saveSalary">Appliquer à partir de ce mois</button></p>
   </section>
-  ${profileView()}
 `;
 }
 
