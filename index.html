@@ -1067,6 +1067,16 @@ input[type="number"]{
 .dash-card.full{grid-column:1 / -1}
 .dash-card h3{margin:0 0 10px;font-size:14.5px;color:#2c3f73;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dash-chart-wrap{position:relative;height:260px;width:100%}
+.subhdr-total{display:block;font-size:10.5px;font-weight:700;margin-top:2px;color:#1e293b;font-variant-numeric:tabular-nums}
+.subhdr-total.tot-exp{color:var(--red-ink)}
+.subhdr-total.tot-prov{color:#0284c7}
+.dash-filter-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.dash-filter-bar label{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:#334155;background:#f4f7fd;border:1px solid #dce5f5;border-radius:99px;padding:3px 9px;cursor:pointer;user-select:none;font-weight:600}
+.dash-filter-bar input[type="checkbox"]{width:13px;height:13px;margin:0;accent-color:var(--accent);cursor:pointer}
+.dash-filter-bar .df-dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+.dash-filter-bar select{font-size:11.5px;padding:3px 8px;border-radius:8px;border:1px solid #dce5f5;background:#fff;color:#334155;font-weight:600}
+.dash-card-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.dash-card-hdr h3{margin:0;font-size:14.5px;color:#2c3f73}
 @media(max-width:850px){.dash-grid{grid-template-columns:1fr}.dash-card.full{grid-column:auto}}
 </style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -1089,8 +1099,7 @@ input[type="number"]{
     <button class="active" data-tab="budget">Suivi</button>
     <button data-tab="dashboard">Tableau de bord</button>
     <button data-tab="manage-categories">Catégorie</button>
-    <button data-tab="settings">Paramètres</button>
-    <button data-tab="profile">Profil</button>
+    <button data-tab="settings">Profil &amp; Paramètres</button>
   </div>
   <div class="status-inline" id="status">Aucun fichier importé. Importez votre sauvegarde JSON pour commencer.</div>
   <div class="nav-actions">
@@ -1780,9 +1789,10 @@ function render(){
   const prevScrollLeft=prevWrap?prevWrap.scrollLeft:0;
   const prevScrollTop=prevWrap?prevWrap.scrollTop:0;
   ensureStableCodes();
-  if(!['budget','dashboard','quick','manage-categories','settings','profile'].includes(tab)) tab='budget';
+  if(tab==='profile') tab='settings';
+  if(!['budget','dashboard','quick','manage-categories','settings'].includes(tab)) tab='budget';
   selectedTransferCats=selectedTransferCats.filter(id=>data.categories.some(c=>c.id===id)).slice(0,2);
-  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='dashboard'?dashboardView():tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():tab==='profile'?profileView():settings();
+  $('#app').innerHTML=(tab==='budget'||tab==='forecast')?suiviBudget(tab==='forecast'):tab==='dashboard'?dashboardView():tab==='quick'?quickAccess():tab==='manage-categories'?manageCategories():settings();
   document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
   wire();
   const nextWrap=$('#budgetTableWrap');
@@ -2151,14 +2161,20 @@ function suiviBudget(isForecast=false){
           ${vis.map((m,i)=>{
             const isCur=m&&m.id===currentMonthId;
             const curCls=isCur?'is-actual-current':'';
+            const sumExp=m?data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0):0;
+            const sumProv=m?data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0):0;
             return `
               ${isForecast?'':`<th class="num subhdr month-start month-col-${i} ${curCls} ${isCur?'cur-left':''}">
                 <span class="subhdr-inner">
                   <span>Dépense</span>
                   <button type="button" class="filter-btn ${expFilterActive?'active':''}" data-filter-expense="${m?esc(m.id):''}" title="Filtrer la colonne Dépense">⛃</button>
                 </span>
+                ${m?`<span class="subhdr-total tot-exp" title="Somme des dépenses de tous les postes de dépense (hors sous-postes)">${fmt(sumExp)}</span>`:''}
               </th>`}
-              <th class="num subhdr ${isForecast?'month-start':''} month-col-${i} ${curCls} ${(isForecast&&isCur)?'cur-left':''}">Provision</th>
+              <th class="num subhdr ${isForecast?'month-start':''} month-col-${i} ${curCls} ${(isForecast&&isCur)?'cur-left':''}">
+                <span>Provision</span>
+                ${m?`<span class="subhdr-total tot-prov" title="Somme des provisions de tous les postes de dépense (hors sous-postes)">${fmt(sumProv)}</span>`:''}
+              </th>
               <th class="num subhdr month-col-${i} ${curCls} ${isCur?'cur-right':''}">Cumulé</th>
             `;
           }).join('')}
@@ -2388,6 +2404,17 @@ function manageCategories(){
 }
 
 let dashCharts={};
+const VIBRANT_PALETTE=[
+  '#FF3B6B','#00B8A9','#6C5CE7','#FF9F1C','#00C853',
+  '#FF5E00','#0096FF','#E040FB','#FFD600','#FF1744',
+  '#00E5FF','#76FF03','#AA00FF','#F50057','#2979FF'
+];
+let dashFilters={
+  inOut:{showSalary:true,showExtras:true,showExpenses:true,showProvisions:true},
+  solde:{showPrj:true,showNoGoal:true},
+  pie:{limit:8,hiddenCats:{}},
+  provExp:{showProv:true,showExp:true,showCumul:true,limit:8}
+};
 function destroyDashCharts(){
   Object.values(dashCharts).forEach(ch=>{try{ch.destroy();}catch(e){}});
   dashCharts={};
@@ -2400,6 +2427,12 @@ function dashboardView(){
   const totalOut=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[curId]),0);
   const totalProv=provisionsTotal(curId);
   const soldePrj=(sMap[curId]?.solde)||0;
+
+  const pieCatItems=data.categories
+    .map(c=>({id:c.id,name:c.name,val:Math.round(num(c.monthlyExpenses[curId])*100)/100}))
+    .filter(x=>x.val>0)
+    .sort((a,b)=>b.val-a.val);
+
   return `<div class="toolbar">
     <div class="toolbar-actions">
       <div class="field"><label for="monthSelect">Période de référence</label><select id="monthSelect">${monthOptions(curId, true)}</select></div>
@@ -2413,80 +2446,219 @@ function dashboardView(){
   </div>
   <div class="dash-grid">
     <div class="dash-card full">
-      <h3><span>Entrées vs Sorties (Dépenses &amp; Provisions)</span><span class="muted" style="font-size:11.5px;font-weight:500">6 mois (M−2 à M+3)</span></h3>
+      <div class="dash-card-hdr">
+        <h3>Entrées vs Sorties (Dépenses &amp; Provisions)</h3>
+        <span class="muted" style="font-size:11.5px;font-weight:500">À partir du mois n−1</span>
+      </div>
+      <div class="dash-filter-bar" aria-label="Filtres Entrées vs Sorties">
+        <label><input type="checkbox" id="dfInOutSalary" ${dashFilters.inOut.showSalary?'checked':''}><span class="df-dot" style="background:#00C853"></span>Salaire net</label>
+        <label><input type="checkbox" id="dfInOutExtras" ${dashFilters.inOut.showExtras?'checked':''}><span class="df-dot" style="background:#00B8A9"></span>Autres revenus (par catégorie)</label>
+        <label><input type="checkbox" id="dfInOutExp" ${dashFilters.inOut.showExpenses?'checked':''}><span class="df-dot" style="background:#FF3B6B"></span>Dépenses</label>
+        <label><input type="checkbox" id="dfInOutProv" ${dashFilters.inOut.showProvisions?'checked':''}><span class="df-dot" style="background:#6C5CE7"></span>Provisions</label>
+      </div>
       <div class="dash-chart-wrap"><canvas id="chartInOut"></canvas></div>
     </div>
     <div class="dash-card full">
-      <h3><span>Évolution du Solde (Prj) et du Solde hors projets</span><span class="muted" style="font-size:11.5px;font-weight:500">6 mois (M−2 à M+3)</span></h3>
+      <div class="dash-card-hdr">
+        <h3>Évolution du Solde (Prj) et du Solde hors projets</h3>
+        <span class="muted" style="font-size:11.5px;font-weight:500">À partir du mois n−1</span>
+      </div>
+      <div class="dash-filter-bar" aria-label="Filtres Évolution du Solde">
+        <label><input type="checkbox" id="dfSoldePrj" ${dashFilters.solde.showPrj?'checked':''}><span class="df-dot" style="background:#6C5CE7"></span>Solde (Prj)</label>
+        <label><input type="checkbox" id="dfSoldeNoGoal" ${dashFilters.solde.showNoGoal?'checked':''}><span class="df-dot" style="background:#00C853"></span>Solde hors projets</label>
+      </div>
       <div class="dash-chart-wrap"><canvas id="chartSoldePrj"></canvas></div>
     </div>
     <div class="dash-card">
-      <h3><span>Répartition des dépenses (${esc(monthLabel(curId))})</span><span class="muted" style="font-size:11.5px;font-weight:500">Top postes</span></h3>
+      <div class="dash-card-hdr">
+        <h3>Répartition des dépenses (${esc(monthLabel(curId))})</h3>
+        <span class="muted" style="font-size:11.5px;font-weight:500">Top postes</span>
+      </div>
+      <div class="dash-filter-bar" aria-label="Filtres Répartition des dépenses">
+        <select id="dfPieLimit" title="Nombre de postes à afficher">
+          <option value="5" ${dashFilters.pie.limit===5?'selected':''}>Top 5</option>
+          <option value="8" ${dashFilters.pie.limit===8?'selected':''}>Top 8</option>
+          <option value="12" ${dashFilters.pie.limit===12?'selected':''}>Top 12</option>
+          <option value="999" ${dashFilters.pie.limit>=999?'selected':''}>Tous</option>
+        </select>
+        ${pieCatItems.slice(0,10).map((it,i)=>{
+          const checked=!dashFilters.pie.hiddenCats[it.id];
+          return `<label><input type="checkbox" data-df-pie-cat="${esc(it.id)}" ${checked?'checked':''}><span class="df-dot" style="background:${VIBRANT_PALETTE[i%VIBRANT_PALETTE.length]}"></span>${esc(it.name.length>14?it.name.slice(0,13)+'…':it.name)}</label>`;
+        }).join('')}
+      </div>
       <div class="dash-chart-wrap"><canvas id="chartCatPie"></canvas></div>
     </div>
     <div class="dash-card">
-      <h3><span>Provisions vs Dépenses (${esc(monthLabel(curId))})</span><span class="muted" style="font-size:11.5px;font-weight:500">Top 8 postes</span></h3>
+      <div class="dash-card-hdr">
+        <h3>Provisions vs Dépenses (${esc(monthLabel(curId))})</h3>
+        <span class="muted" style="font-size:11.5px;font-weight:500">À partir du mois n−1 · avec Cumul</span>
+      </div>
+      <div class="dash-filter-bar" aria-label="Filtres Provisions vs Dépenses">
+        <label><input type="checkbox" id="dfPeProv" ${dashFilters.provExp.showProv?'checked':''}><span class="df-dot" style="background:#6C5CE7"></span>Provision</label>
+        <label><input type="checkbox" id="dfPeExp" ${dashFilters.provExp.showExp?'checked':''}><span class="df-dot" style="background:#FF3B6B"></span>Dépense</label>
+        <label><input type="checkbox" id="dfPeCumul" ${dashFilters.provExp.showCumul?'checked':''}><span class="df-dot" style="background:#0096FF"></span>Cumul</label>
+        <select id="dfPeLimit" title="Nombre de mois à afficher">
+          <option value="6" ${dashFilters.provExp.limit===6?'selected':''}>6 mois</option>
+          <option value="8" ${dashFilters.provExp.limit===8?'selected':''}>8 mois</option>
+          <option value="12" ${dashFilters.provExp.limit===12?'selected':''}>12 mois</option>
+        </select>
+      </div>
       <div class="dash-chart-wrap"><canvas id="chartProvVsExp"></canvas></div>
     </div>
   </div>`;
 }
+function bindDashboardFilterEvents(){
+  const reRenderCharts=()=>renderDashboardCharts();
+  $('#dfInOutSalary')?.addEventListener('change',e=>{dashFilters.inOut.showSalary=e.target.checked;reRenderCharts();});
+  $('#dfInOutExtras')?.addEventListener('change',e=>{dashFilters.inOut.showExtras=e.target.checked;reRenderCharts();});
+  $('#dfInOutExp')?.addEventListener('change',e=>{dashFilters.inOut.showExpenses=e.target.checked;reRenderCharts();});
+  $('#dfInOutProv')?.addEventListener('change',e=>{dashFilters.inOut.showProvisions=e.target.checked;reRenderCharts();});
+  $('#dfSoldePrj')?.addEventListener('change',e=>{dashFilters.solde.showPrj=e.target.checked;reRenderCharts();});
+  $('#dfSoldeNoGoal')?.addEventListener('change',e=>{dashFilters.solde.showNoGoal=e.target.checked;reRenderCharts();});
+  $('#dfPieLimit')?.addEventListener('change',e=>{dashFilters.pie.limit=Number(e.target.value)||8;reRenderCharts();});
+  document.querySelectorAll('[data-df-pie-cat]').forEach(chk=>{
+    chk.addEventListener('change',e=>{
+      const id=e.target.dataset.dfPieCat;
+      if(e.target.checked) delete dashFilters.pie.hiddenCats[id];
+      else dashFilters.pie.hiddenCats[id]=true;
+      reRenderCharts();
+    });
+  });
+  $('#dfPeProv')?.addEventListener('change',e=>{dashFilters.provExp.showProv=e.target.checked;reRenderCharts();});
+  $('#dfPeExp')?.addEventListener('change',e=>{dashFilters.provExp.showExp=e.target.checked;reRenderCharts();});
+  $('#dfPeCumul')?.addEventListener('change',e=>{dashFilters.provExp.showCumul=e.target.checked;reRenderCharts();});
+  $('#dfPeLimit')?.addEventListener('change',e=>{dashFilters.provExp.limit=Number(e.target.value)||8;reRenderCharts();});
+}
 function renderDashboardCharts(){
   destroyDashCharts();
   if(tab!=='dashboard' || typeof Chart==='undefined' || !data) return;
+  bindDashboardFilterEvents();
   const ms=months();
   const sMap=computeSoldeMap();
   const curId=ms.some(m=>m.id===selectedMonth)?selectedMonth:(ms[0]?.id||currentMonthId);
-  const nowIdx=ms.findIndex(m=>m.id===currentMonthId);
-  const baseIdx=nowIdx>=0?nowIdx:Math.max(0,ms.findIndex(m=>m.id===curId));
-  const startIdx=Math.max(0,baseIdx-2);
+  const nowIdx=ms.findIndex(m=>m.id===curId);
+  const baseIdx=nowIdx>=0?nowIdx:Math.max(0,ms.findIndex(m=>m.id===currentMonthId));
+  // Commencer par le mois n-1
+  const startIdx=Math.max(0,baseIdx-1);
   const chartMs=ms.slice(startIdx,startIdx+6);
   const labels=chartMs.map(m=>m.label);
 
-  const inArr=chartMs.map(m=>Math.round((netSalary(m.id)+extraIncomeTotal(m.id))*100)/100);
-  const expArr=chartMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[m.id]),0)*100)/100);
-  const provArr=chartMs.map(m=>Math.round(provisionsTotal(m.id)*100)/100);
-
+  // 1. Entrées vs Sorties (Dépenses & Provisions) avec une couleur vibrante par catégorie d'entrée
   const ctx1=$('#chartInOut');
   if(ctx1){
+    const dsInOut=[];
+    if(dashFilters.inOut.showSalary){
+      dsInOut.push({
+        label:'Salaire net',
+        data:chartMs.map(m=>Math.round(netSalary(m.id)*100)/100),
+        backgroundColor:'#00C853',
+        borderRadius:4,
+        stack:'entrees'
+      });
+    }
+    if(dashFilters.inOut.showExtras){
+      const extraLabelsSet=new Set();
+      chartMs.forEach(m=>{
+        ensureExtraIncomes(m.id).forEach(it=>{
+          const lbl=String(it.label||'').trim()||'Autre revenu';
+          if(Math.abs(((it.isBankAccount?1:num(it.qty))*num(it.amount)))>0.004 || extraLabelsSet.has(lbl)){
+            extraLabelsSet.add(lbl);
+          }
+        });
+      });
+      const extraPalette=['#00B8A9','#FF9F1C','#0096FF','#E040FB','#FFD600','#00E5FF','#FF5E00','#76FF03'];
+      [...extraLabelsSet].forEach((lbl,idx)=>{
+        const color=extraPalette[idx%extraPalette.length];
+        dsInOut.push({
+          label:lbl,
+          data:chartMs.map(m=>{
+            const sum=ensureExtraIncomes(m.id)
+              .filter(it=>(String(it.label||'').trim()||'Autre revenu')===lbl)
+              .reduce((a,it)=>a+((it.isBankAccount?1:num(it.qty))*num(it.amount)),0);
+            return Math.round(sum*100)/100;
+          }),
+          backgroundColor:color,
+          borderRadius:4,
+          stack:'entrees'
+        });
+      });
+    }
+    if(dashFilters.inOut.showExpenses){
+      dsInOut.push({
+        label:'Dépenses',
+        data:chartMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses[m.id]),0)*100)/100),
+        backgroundColor:'#FF3B6B',
+        borderRadius:6,
+        stack:'depenses'
+      });
+    }
+    if(dashFilters.inOut.showProvisions){
+      dsInOut.push({
+        label:'Provisions',
+        data:chartMs.map(m=>Math.round(provisionsTotal(m.id)*100)/100),
+        backgroundColor:'#6C5CE7',
+        borderRadius:6,
+        stack:'provisions'
+      });
+    }
     dashCharts.inOut=new Chart(ctx1,{
       type:'bar',
-      data:{
-        labels,
-        datasets:[
-          {label:'Entrées',data:inArr,backgroundColor:'rgba(31,122,77,0.75)',borderRadius:6},
-          {label:'Dépenses',data:expArr,backgroundColor:'rgba(185,59,72,0.75)',borderRadius:6},
-          {label:'Provisions',data:provArr,backgroundColor:'rgba(82,111,229,0.65)',borderRadius:6}
-        ]
-      },
-      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}
+      data:{labels,datasets:dsInOut},
+      options:{
+        responsive:true,
+        maintainAspectRatio:false,
+        plugins:{legend:{position:'top'}},
+        scales:{x:{stacked:true},y:{stacked:false,beginAtZero:true}}
+      }
     });
   }
 
-  const soldePrjArr=chartMs.map(m=>Math.round(((sMap[m.id]?.solde)||0)*100)/100);
-  const soldeNoGoalArr=chartMs.map(m=>Math.round(((sMap[m.id]?.withoutGoals)||0)*100)/100);
+  // 2. Évolution du Solde (Prj) et du Solde hors projets (à partir de n-1)
   const ctx2=$('#chartSoldePrj');
   if(ctx2){
+    const dsSolde=[];
+    if(dashFilters.solde.showPrj){
+      dsSolde.push({
+        label:'Solde (Prj)',
+        data:chartMs.map(m=>Math.round(((sMap[m.id]?.solde)||0)*100)/100),
+        borderColor:'#6C5CE7',
+        backgroundColor:'rgba(108,92,231,0.18)',
+        fill:true,
+        tension:0.32,
+        pointRadius:5,
+        pointBackgroundColor:'#6C5CE7'
+      });
+    }
+    if(dashFilters.solde.showNoGoal){
+      dsSolde.push({
+        label:'Solde hors projets',
+        data:chartMs.map(m=>Math.round(((sMap[m.id]?.withoutGoals)||0)*100)/100),
+        borderColor:'#00C853',
+        backgroundColor:'transparent',
+        borderDash:[6,4],
+        borderWidth:3,
+        tension:0.32,
+        pointRadius:4,
+        pointBackgroundColor:'#00C853'
+      });
+    }
     dashCharts.solde=new Chart(ctx2,{
       type:'line',
-      data:{
-        labels,
-        datasets:[
-          {label:'Solde (Prj)',data:soldePrjArr,borderColor:'#526fe5',backgroundColor:'rgba(82,111,229,0.14)',fill:true,tension:0.3,pointRadius:4},
-          {label:'Solde hors projets',data:soldeNoGoalArr,borderColor:'#1f7a4d',backgroundColor:'transparent',borderDash:[5,4],tension:0.3,pointRadius:3}
-        ]
-      },
+      data:{labels,datasets:dsSolde},
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}}}
     });
   }
 
+  // 3. Répartition des dépenses (camembert vibrant avec filtres)
   const catExpenses=data.categories
-    .map(c=>({name:c.name,val:Math.round(num(c.monthlyExpenses[curId])*100)/100,prov:Math.round(num(c.monthlyProvisions[curId])*100)/100}))
+    .filter(c=>!dashFilters.pie.hiddenCats[c.id])
+    .map(c=>({name:c.name,val:Math.round(num(c.monthlyExpenses[curId])*100)/100}))
     .filter(x=>x.val>0)
     .sort((a,b)=>b.val-a.val);
-  const topPie=catExpenses.slice(0,8);
-  const restVal=catExpenses.slice(8).reduce((a,x)=>a+x.val,0);
+  const pieLim=dashFilters.pie.limit||8;
+  const topPie=catExpenses.slice(0,pieLim);
+  const restVal=catExpenses.slice(pieLim).reduce((a,x)=>a+x.val,0);
   if(restVal>0) topPie.push({name:'Autres',val:Math.round(restVal*100)/100});
-  const palette=['#526fe5','#1f7a4d','#e07a5f','#f2cc8f','#81b29a','#7c6fe6','#d96b78','#3d8fa0','#94a3b8'];
 
   const ctx3=$('#chartCatPie');
   if(ctx3){
@@ -2494,29 +2666,51 @@ function renderDashboardCharts(){
       type:'doughnut',
       data:{
         labels:topPie.length?topPie.map(x=>x.name):['Aucune dépense'],
-        datasets:[{data:topPie.length?topPie.map(x=>x.val):[1],backgroundColor:topPie.length?palette:['#e2e8f0'],borderWidth:2,borderColor:'#fff'}]
+        datasets:[{
+          data:topPie.length?topPie.map(x=>x.val):[1],
+          backgroundColor:topPie.length?VIBRANT_PALETTE:['#e2e8f0'],
+          borderWidth:2,
+          borderColor:'#fff'
+        }]
       },
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{boxWidth:12,font:{size:11}}}}}
     });
   }
 
-  const topProvExp=data.categories
-    .map(c=>({name:c.name,exp:Math.round(num(c.monthlyExpenses[curId])*100)/100,prov:Math.round(num(c.monthlyProvisions[curId])*100)/100}))
-    .filter(x=>x.exp>0||x.prov>0)
-    .sort((a,b)=>Math.max(b.exp,b.prov)-Math.max(a.exp,a.prov))
-    .slice(0,8);
-
+  // 4. Provisions vs Dépenses (+ colonne Cumul) à partir du mois n-1
   const ctx4=$('#chartProvVsExp');
   if(ctx4){
+    const peLimit=dashFilters.provExp.limit||8;
+    const peMs=ms.slice(startIdx,startIdx+peLimit);
+    const peLabels=peMs.map(m=>m.label);
+    const dsPe=[];
+    if(dashFilters.provExp.showProv){
+      dsPe.push({
+        label:'Provision',
+        data:peMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0)*100)/100),
+        backgroundColor:'#6C5CE7',
+        borderRadius:6
+      });
+    }
+    if(dashFilters.provExp.showExp){
+      dsPe.push({
+        label:'Dépense',
+        data:peMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0)*100)/100),
+        backgroundColor:'#FF3B6B',
+        borderRadius:6
+      });
+    }
+    if(dashFilters.provExp.showCumul){
+      dsPe.push({
+        label:'Cumul',
+        data:peMs.map(m=>Math.round(data.categories.reduce((a,c)=>a+num(c.monthlyCumulums?.[m.id]),0)*100)/100),
+        backgroundColor:'#0096FF',
+        borderRadius:6
+      });
+    }
     dashCharts.provExp=new Chart(ctx4,{
       type:'bar',
-      data:{
-        labels:topProvExp.map(x=>x.name.length>14?x.name.slice(0,13)+'…':x.name),
-        datasets:[
-          {label:'Provision',data:topProvExp.map(x=>x.prov),backgroundColor:'rgba(82,111,229,0.65)',borderRadius:5},
-          {label:'Dépense',data:topProvExp.map(x=>x.exp),backgroundColor:'rgba(185,59,72,0.75)',borderRadius:5}
-        ]
-      },
+      data:{labels:peLabels,datasets:dsPe},
       options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top'}},scales:{y:{beginAtZero:true}}}
     });
   }
@@ -2552,7 +2746,6 @@ function profileView(){
           <tr><th style="width:42%">Nom complet</th><td>${esc(fullName)}</td></tr>
           <tr><th>Adresse e-mail</th><td>${esc(email)}</td></tr>
           <tr><th>Dernière connexion</th><td>${esc(lastSignIn)}</td></tr>
-          <tr><th>Compte créé le</th><td>${esc(createdAt)}</td></tr>
         </tbody>
       </table>
     </div>
@@ -2580,6 +2773,7 @@ function settings(){
     </div>
     <p><button class="primary" id="saveSalary">Appliquer à partir de ce mois</button></p>
   </section>
+  ${profileView()}
 `;
 }
 
