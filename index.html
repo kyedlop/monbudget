@@ -800,6 +800,24 @@ td.cumul-dbl{cursor:pointer}
 .transfer-flyover .fly-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;font-weight:500}
 .transfer-flyover button.fly-go{background:#526fe5;color:#fff;padding:6px 14px;border-radius:99px;font-size:12.5px}
 .transfer-flyover button.fly-clear{background:rgba(255,255,255,.15);color:#fff;padding:4px 9px;border-radius:99px;font-size:12px}
+.col-period-flyover{
+  position:fixed;
+  top:54px;
+  z-index:940;
+  display:none;
+  align-items:center;
+  gap:6px;
+  background:rgba(30,41,59,.94);
+  color:#fff;
+  padding:4px 10px;
+  border-radius:999px;
+  box-shadow:0 6px 20px rgba(15,23,42,.25);
+  font-size:11.5px;
+  font-weight:600;
+  pointer-events:none;
+  white-space:nowrap;
+  transform:translateX(-50%);
+}
 
 /* Swap button dans popup Transfert */
 .transfer-cats-row{
@@ -1748,6 +1766,43 @@ function getVisibleMonths(){
   ];
 }
 
+function updateColumnPeriodFlyover(){
+  const root=$('#flyoverRoot');
+  if(!root) return;
+  let el=root.querySelector('.col-period-flyover');
+  if(!el){
+    el=document.createElement('div');
+    el.className='col-period-flyover';
+    el.setAttribute('aria-hidden','true');
+    root.appendChild(el);
+  }
+  const wrap=$('#budgetTableWrap');
+  if(!data || (tab!=='budget' && tab!=='forecast') || !wrap){
+    el.style.display='none';
+    return;
+  }
+  const wrapRect=wrap.getBoundingClientRect();
+  const ths=[...wrap.querySelectorAll('thead th.month-group')];
+  const stickyW=wrap.querySelector('thead th.cat-cell')?.offsetWidth||0;
+  const visibleThs=ths.filter(th=>{
+    const r=th.getBoundingClientRect();
+    return r.width>0 && r.right>wrapRect.left+stickyW+6 && r.left<wrapRect.right-6;
+  });
+  if(!visibleThs.length || wrapRect.top>64){
+    el.style.display='none';
+    return;
+  }
+  const anchorTh=visibleThs[0];
+  const r=anchorTh.getBoundingClientRect();
+  const label=anchorTh.dataset.monthId?monthLabel(anchorTh.dataset.monthId):anchorTh.textContent.trim();
+  const centerX=Math.max(wrapRect.left+stickyW+70, Math.min(wrapRect.right-70, r.left+r.width/2));
+  el.textContent=label;
+  el.style.left=centerX+'px';
+  el.style.display='inline-flex';
+}
+window.addEventListener('scroll',updateColumnPeriodFlyover,{passive:true});
+window.addEventListener('resize',updateColumnPeriodFlyover,{passive:true});
+
 function updateFlyover(){
   const root=$('#flyoverRoot');
   if(!root) return;
@@ -1768,6 +1823,7 @@ function updateFlyover(){
     selectedTransferCats=[];
     render();
   };
+  updateColumnPeriodFlyover();
 }
 
 function openModal(title,bodyHtml,footerHtml,onMount){
@@ -2159,6 +2215,7 @@ function suiviBudget(isForecast=false){
             const sumExpKpi=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
             const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
             const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
+            const bnkValKpi=Math.round(ensureExtraIncomes(m.id).filter(it=>Boolean(it.isBankAccount)).reduce((a,it)=>a+extraIncomeEffectiveAmount(m.id,it),0)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
@@ -2166,12 +2223,19 @@ function suiviBudget(isForecast=false){
                 <span class="k-lbl">Solde</span>
                 <span class="k-val neg">-${fmt(Math.abs(pasVal))}</span>
                 <span class="k-val neg cumul-dbl" data-dbl-mutuelle="${esc(m.id)}" title="Double-cliquez pour modifier la Mutuelle">-${fmt(Math.abs(mutVal))}</span>
-                <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px;justify-self:end" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
-                <div style="grid-column:1 / 3;display:inline-flex;align-items:center;justify-content:center;gap:4px;justify-self:center;background:#e2e8f0;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:1.25" title="RAD = Provision − Dépense">
+                <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
+                  <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
+                  <span style="font-size:9.5px;visibility:hidden;user-select:none">(Prj)</span>
+                </div>
+                <div style="grid-column:1 / 2;display:inline-flex;align-items:center;justify-content:center;gap:4px;justify-self:center;background:#e2e8f0;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:1.25" title="BNK = Somme de toutes les banques">
+                  <span class="k-lbl">BNK:</span>
+                  <span class="k-val" style="font-weight:400;${bnkValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(bnkValKpi)}</span>
+                </div>
+                <div style="grid-column:2 / 3;display:inline-flex;align-items:center;justify-content:center;gap:4px;justify-self:center;background:#e2e8f0;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:1.25" title="RAD = Provision − Dépense">
                   <span class="k-lbl">RAD:</span>
                   <span class="k-val" style="font-weight:400;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(radValKpi)}</span>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
+                <div style="grid-column:3 / 4;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
                   <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
                 </div>
@@ -3233,6 +3297,7 @@ function wire(){
         syncingWrap=true;
         topScroll.scrollLeft=wrap.scrollLeft;
         syncingWrap=false;
+        updateColumnPeriodFlyover();
       });
       window.addEventListener('resize',syncWidth,{passive:true});
     }
@@ -4602,7 +4667,7 @@ async function signOutSupabase(){
 }
 async function pullBudgetFromSupabase(){
   if(!sbClient || !sbUser) return false;
-  setStatusText('Chargement depuis Supabase…');
+  setStatusText('Chargement en cours…');
   const {data:row,error}=await sbClient
     .from(SB_TABLE)
     .select('payload,client_updated_at,updated_at')
