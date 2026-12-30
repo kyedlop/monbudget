@@ -314,6 +314,24 @@ th.top-kpi-hdr.is-actual-current{
 .kpi-grid .k-val{color:#1e293b;font-weight:600;font-size:11px}
 .kpi-grid .k-val.pos{color:var(--green-ink)}
 .kpi-grid .k-val.neg{color:var(--red-ink)}
+.kpi-grid .solde-subtotal-row{
+  grid-column:3 / 4;
+  display:grid;
+  grid-template-columns:1fr auto;
+  column-gap:4px;
+  align-items:center;
+  justify-items:end;
+  background:#fce7f3;
+  border:1px solid #fbcfe8;
+  border-radius:4px;
+  padding:1px 4px;
+  font-variant-numeric:tabular-nums;
+  line-height:1.25;
+}
+.kpi-grid .solde-subtotal-row .k-val{
+  color:#9d174d;
+  font-weight:700;
+}
 
 /* Lignes d'entrées d'argent supplémentaires (entre Dispo/Planifié et PAS/Mutuelle/Solde) */
 th.extra-income-hdr{
@@ -2344,6 +2362,7 @@ function suiviBudget(isForecast=false){
             const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
             const soldeVal=soldeInfo.solde;
             const soldeNoGoal=(soldeInfo.carryIn<-0.004)?Math.max(0,Math.round((soldeInfo.withoutGoals+soldeInfo.carryIn)*100)/100):((soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals);
+            const soldeSubTotal=Math.round((soldeNoGoal+soldeVal)*100)/100;
             const sumExpKpi=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
             const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
             const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
@@ -2370,6 +2389,10 @@ function suiviBudget(isForecast=false){
                 <div style="grid-column:3 / 4;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
                   <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
+                </div>
+                <div class="solde-subtotal-row" title="Sous-total de la colonne Solde (Solde hors projets + Solde Prj)">
+                  <span class="k-val">${fmt(soldeSubTotal)}</span>
+                  <span style="font-size:9px;color:#be185d;font-weight:600;justify-self:start">S-tot</span>
                 </div>
               </div>
             </th>`;
