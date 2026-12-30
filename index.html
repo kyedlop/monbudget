@@ -2356,7 +2356,7 @@ function suiviBudget(isForecast=false){
                 <span class="k-val neg">-${fmt(Math.abs(pasVal))}</span>
                 <span class="k-val neg cumul-dbl" data-dbl-mutuelle="${esc(m.id)}" title="Double-cliquez pour modifier la Mutuelle">-${fmt(Math.abs(mutVal))}</span>
                 <div style="display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
-                  <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px" title="Solde hors projets (sans report)">${fmt(soldeNoGoal)}</span>
+                  <span class="k-val ${soldeNoGoal>0.004?'pos':soldeNoGoal<-0.004?'neg':''}" style="padding:0 3px;border-radius:3px" title="Solde hors projets (sans report)">${Math.abs(soldeNoGoal)>0.004?fmt(soldeNoGoal):''}</span>
                   <span style="font-size:9.5px;visibility:hidden;user-select:none">(Prj)</span>
                 </div>
                 <div style="grid-column:1 / 2;display:inline-flex;align-items:center;justify-content:center;gap:4px;justify-self:center;background:#e2e8f0;padding:1px 6px;border-radius:4px;white-space:nowrap;line-height:1.25" title="BNK = Somme de toutes les banques">
