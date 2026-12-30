@@ -1448,8 +1448,7 @@ async function applyImportedJsonText(text, fileName, provider){
       if(Array.isArray(data.extraIncomes[mid])){
         data.extraIncomes[mid].forEach(it=>{
           const lbl=String(it.label||'').trim().toLowerCase();
-          if(lbl==='bienpreter.com') it.qty=1;
-          else if(lbl==='repas midi' && num(it.amount)===0) it.amount=8.00;
+          if(lbl==='repas midi' && num(it.amount)===0) it.amount=8.00;
           else if(lbl==='admission cantine' && num(it.amount)===0) it.amount=4.00;
         });
       }
@@ -1556,9 +1555,7 @@ function ensureExtraIncomes(monthId){
   }
   data.extraIncomes[monthId].forEach(it=>{
     const lbl=String(it.label||'').trim().toLowerCase();
-    if(lbl==='bienpreter.com'){
-      it.qty=1;
-    }else if(lbl==='repas midi' && num(it.amount)===0){
+    if(lbl==='repas midi' && num(it.amount)===0){
       it.amount=8.00;
     }else if(lbl==='admission cantine' && num(it.amount)===0){
       it.amount=4.00;
@@ -2240,7 +2237,7 @@ function suiviBudget(isForecast=false){
                   const effSub=Math.round((baseSub+trDelta)*100)/100;
                   const trTitle=Math.abs(trDelta)>0.004?`Calculé : ${fmt(baseSub)} | Transferts : ${trDelta>0?'+':''}${fmt(trDelta)}`:`Calculé : ${fmt(baseSub)}`;
                   const isBank=Boolean(it.isBankAccount);
-                  const qtyVal=isBank?1:(String(it.label||'').trim().toLowerCase()==='bienpreter.com'?1:Math.round(num(it.qty)));
+                  const qtyVal=isBank?1:Math.round(num(it.qty));
                   return `<div class="ei-row ${isBank?'is-bank-row':''} ${num(it.amount)<-0.004?'is-neg-row':''}">
                   <div class="ei-label-wrap ${isBank?'has-bank-add':''}">
                     <button type="button" class="ei-tr-btn" data-ei-transfer="${esc(m.id)}" data-ei-idx="${idx}" title="Transférer un montant depuis « ${esc(it.label||'Libellé')} »" aria-label="Transférer">⇄</button>
@@ -2248,7 +2245,7 @@ function suiviBudget(isForecast=false){
                     ${isBank?`<button type="button" class="ei-add-bank-in-btn" data-ei-bank-add="${esc(m.id)}" data-ei-idx="${idx}" title="Ajouter une entrée d'argent sur « ${esc(it.label||'Banque')} »" aria-label="Ajouter une entrée d'argent">+</button>`:''}
                     <button type="button" class="ei-bank-btn ${isBank?'is-bank':''}" data-ei-bank="${esc(m.id)}" data-ei-idx="${idx}" title="${isBank?'Compte bancaire (reporté automatiquement sur la période actuelle)':'Marquer comme compte bancaire'}" aria-label="Compte bancaire">🏦</button>
                   </div>
-                  <input type="number" class="ei-num ei-qty-input" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${qtyVal}" ${String(it.label||'').trim().toLowerCase()==='bienpreter.com'?'readonly':''} title="Nb occurrences">
+                  <input type="number" class="ei-num ei-qty-input" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${qtyVal}" title="Nb occurrences">
                   <input type="number" class="ei-num" step="0.01" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="amount" value="${num(it.amount).toFixed(2)}" title="Montant unitaire (€)">
                   <span class="ei-sub" title="${esc(trTitle)}">${fmt(effSub)}</span>
                   <button type="button" class="ei-del" data-ei-del="${esc(m.id)}" data-ei-idx="${idx}" title="Supprimer la ligne">×</button>
