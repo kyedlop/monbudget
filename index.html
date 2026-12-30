@@ -1808,14 +1808,14 @@ function computeSoldeMap(){
     const withoutGoals=Math.round((netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id))*100)/100;
     const hasProjectImpact=(Math.abs(goals)>0.004) || (Math.abs(carry)>0.004) || (Math.abs(projExp)>0.004);
     if(!hasProjectImpact){
-      map[m.id]={withoutGoals,raw:0,carryIn:0,projExp:0,solde:0};
+      map[m.id]={withoutGoals,raw:0,carryIn:0,projExp:0,solde:0,hasProjectImpact:false};
       carry=0;
     }else{
       // Une dépense projet effectuée réduit le besoin restant du solde (Prj) :
       // ex. -123368,14 € + 200 € d'achat = -123168,14 €
       const rawWithGoals=Math.round((withoutGoals-goals+projExp)*100)/100;
       const total=Math.round((rawWithGoals+carry)*100)/100;
-      map[m.id]={withoutGoals,raw:rawWithGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
+      map[m.id]={withoutGoals,raw:rawWithGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total,hasProjectImpact:true};
       carry=total<0?total:0;
     }
   }
@@ -2341,13 +2341,14 @@ function suiviBudget(isForecast=false){
             const s=salaryFor(m.id);
             const pasVal=num(s.prelevementSource);
             const mutVal=num(s.mutuelle);
-            const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0};
-            const soldeVal=soldeInfo.solde;
+            const soldeInfo=computeSoldeMap()[m.id]||{withoutGoals:0,raw:0,carryIn:0,solde:0,hasProjectImpact:false};
             const sumExpKpi=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
             const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
             const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
-            const soldeNoGoalRaw=(soldeInfo.carryIn<-0.004)?Math.max(0,Math.round((soldeInfo.withoutGoals+soldeInfo.carryIn)*100)/100):((soldeInfo.withoutGoals>0.004 && soldeVal<-0.004)?0:soldeInfo.withoutGoals);
-            const soldeNoGoal=radValKpi>0?Math.round((soldeNoGoalRaw-radValKpi)*100)/100:soldeNoGoalRaw;
+            const soldeNoGoalRaw=(soldeInfo.carryIn<-0.004)?Math.max(0,Math.round((soldeInfo.withoutGoals+soldeInfo.carryIn)*100)/100):((soldeInfo.withoutGoals>0.004 && soldeInfo.solde<-0.004)?0:soldeInfo.withoutGoals);
+            const soldeNoGoalCalc=radValKpi>0?Math.round((soldeNoGoalRaw-radValKpi)*100)/100:soldeNoGoalRaw;
+            const soldeNoGoal=soldeInfo.hasProjectImpact?0:soldeNoGoalCalc;
+            const soldeVal=soldeInfo.hasProjectImpact?Math.round((soldeInfo.solde+soldeNoGoalCalc)*100)/100:soldeInfo.solde;
             const bnkValKpi=Math.round(ensureExtraIncomes(m.id).filter(it=>Boolean(it.isBankAccount)).reduce((a,it)=>a+extraIncomeEffectiveAmount(m.id,it),0)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
