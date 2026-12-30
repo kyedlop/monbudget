@@ -2357,7 +2357,9 @@ function suiviBudget(isForecast=false){
             const sumExpKpi=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
             const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
             const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
-            const soldeNoGoal=Math.round((-radValKpi+extraIncomeTotal(m.id))*100)/100;
+            const soldeCarryIn=num(soldeInfo.carryIn);
+            const rawSoldeNoGoal=Math.round((-radValKpi+extraIncomeTotal(m.id))*100)/100;
+            const soldeNoGoal=soldeCarryIn<-0.004 ? Math.min(0, rawSoldeNoGoal) : rawSoldeNoGoal;
             const soldeSubTotal=Math.round((soldeNoGoal+soldeVal)*100)/100;
             const bnkValKpi=Math.round(ensureExtraIncomes(m.id).filter(it=>Boolean(it.isBankAccount)).reduce((a,it)=>a+extraIncomeEffectiveAmount(m.id,it),0)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
