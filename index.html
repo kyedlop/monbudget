@@ -1634,7 +1634,7 @@ function extraIncomeTransferDelta(monthId, label){
   if(!key) return 0;
   const list=ensureExtraIncomes(monthId);
   const item=list.find(it=>String(it.label||'').trim().toLowerCase()===key);
-  if(item && item.isBankAccount && item.afterAmountSynced) return 0;
+  if(item && item.afterAmountSynced) return 0;
   return ensureExtraIncomeTransfers()
     .filter(t=>t.month===monthId && t.beforeAmount===undefined && t.toBeforeAmount===undefined)
     .reduce((a,t)=>{
@@ -4355,13 +4355,12 @@ function openExtraIncomeTransferModal(monthId, fromIdx){
           toBeforeAmount:tBefore,
           toAfterAmount:tAfter
         });
-        list[fIdx].qty=list[fIdx].isBankAccount?1:0;
-        list[fIdx].amount=list[fIdx].isBankAccount?fAfter:0;
-        if(list[tIdx].isBankAccount){
-          list[tIdx].qty=1;
-          list[tIdx].amount=tAfter;
-          list[tIdx].afterAmountSynced=true;
-        }
+        list[fIdx].qty=1;
+        list[fIdx].amount=fAfter;
+        list[fIdx].afterAmountSynced=true;
+        list[tIdx].qty=1;
+        list[tIdx].amount=tAfter;
+        list[tIdx].afterAmountSynced=true;
         closeModal();
         save();
         render();
