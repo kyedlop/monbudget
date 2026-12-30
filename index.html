@@ -1808,7 +1808,7 @@ function computeSoldeMap(){
     const sumProv=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
     const radVal=Math.round((sumProv-sumExp)*100)/100;
     const withoutGoals=Math.round((-radVal+extraIncomeTotal(m.id))*100)/100;
-    const total=Math.round((carry+withoutGoals-projExp)*100)/100;
+    const total=Math.round((carry+withoutGoals+projExp)*100)/100;
     map[m.id]={withoutGoals,raw:withoutGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
     carry=total;
   }
