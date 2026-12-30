@@ -1565,7 +1565,7 @@ function ensureExtraIncomes(monthId){
 }
 function extraIncomeTotal(monthId){
   const list=ensureExtraIncomes(monthId);
-  return list.reduce((a,x)=>a+((x.isBankAccount?1:num(x.qty))*num(x.amount)),0);
+  return list.reduce((a,x)=>a+Math.round((((x.isBankAccount?1:num(x.qty))*num(x.amount))+extraIncomeTransferDelta(monthId, x.label))*100)/100,0);
 }
 function ensureExtraIncomeTransfers(){
   if(!data) return [];
@@ -1629,14 +1629,29 @@ function revertExtraIncomeTransfer(t){
   }
 }
 
+function hasExtraIncomeTransferHistory(monthId, label){
+  const key=String(label||'').trim().toLowerCase();
+  if(!key) return false;
+  return ensureExtraIncomeTransfers().some(t=>{
+    if(t.month!==monthId) return false;
+    const f=String(t.fromLabel||'').trim().toLowerCase();
+    const to=String(t.toLabel||'').trim().toLowerCase();
+    return f===key || to===key;
+  });
+}
+
 function extraIncomeTransferDelta(monthId, label){
   const key=String(label||'').trim().toLowerCase();
   if(!key) return 0;
   const list=ensureExtraIncomes(monthId);
   const item=list.find(it=>String(it.label||'').trim().toLowerCase()===key);
-  if(item && item.afterAmountSynced) return 0;
+  if(item && item.isBankAccount && item.afterAmountSynced) return 0;
   return ensureExtraIncomeTransfers()
-    .filter(t=>t.month===monthId && t.beforeAmount===undefined && t.toBeforeAmount===undefined)
+    .filter(t=>{
+      if(t.month!==monthId) return false;
+      if(item && item.isBankAccount && (t.beforeAmount!==undefined || t.toBeforeAmount!==undefined)) return false;
+      return true;
+    })
     .reduce((a,t)=>{
       const f=String(t.fromLabel||'').trim().toLowerCase();
       const to=String(t.toLabel||'').trim().toLowerCase();
@@ -2237,7 +2252,9 @@ function suiviBudget(isForecast=false){
                   const effSub=Math.round((baseSub+trDelta)*100)/100;
                   const trTitle=Math.abs(trDelta)>0.004?`Calculé : ${fmt(baseSub)} | Transferts : ${trDelta>0?'+':''}${fmt(trDelta)}`:`Calculé : ${fmt(baseSub)}`;
                   const isBank=Boolean(it.isBankAccount);
+                  const hasHist=hasExtraIncomeTransferHistory(m.id, it.label);
                   const qtyVal=isBank?1:Math.round(num(it.qty));
+                  const lockStyle=hasHist?'background:#e2e8f0!important;color:#64748b!important;cursor:not-allowed;':'';
                   return `<div class="ei-row ${isBank?'is-bank-row':''} ${num(it.amount)<-0.004?'is-neg-row':''}">
                   <div class="ei-label-wrap ${isBank?'has-bank-add':''}">
                     <button type="button" class="ei-tr-btn" data-ei-transfer="${esc(m.id)}" data-ei-idx="${idx}" title="Transférer un montant depuis « ${esc(it.label||'Libellé')} »" aria-label="Transférer">⇄</button>
@@ -2245,8 +2262,8 @@ function suiviBudget(isForecast=false){
                     ${isBank?`<button type="button" class="ei-add-bank-in-btn" data-ei-bank-add="${esc(m.id)}" data-ei-idx="${idx}" title="Ajouter une entrée d'argent sur « ${esc(it.label||'Banque')} »" aria-label="Ajouter une entrée d'argent">+</button>`:''}
                     <button type="button" class="ei-bank-btn ${isBank?'is-bank':''}" data-ei-bank="${esc(m.id)}" data-ei-idx="${idx}" title="${isBank?'Compte bancaire (reporté automatiquement sur la période actuelle)':'Marquer comme compte bancaire'}" aria-label="Compte bancaire">🏦</button>
                   </div>
-                  <input type="number" class="ei-num ei-qty-input" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${qtyVal}" title="Nb occurrences">
-                  <input type="number" class="ei-num" step="0.01" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="amount" value="${num(it.amount).toFixed(2)}" title="Montant unitaire (€)">
+                  <input type="number" class="ei-num ei-qty-input" step="1" min="0" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" maxlength="2" data-ei-field="qty" value="${qtyVal}" title="${hasHist?'Verrouillé : un historique de transfert existe sur cette ligne':'Nb occurrences'}" ${hasHist?'disabled':''} style="${lockStyle}">
+                  <input type="number" class="ei-num" step="0.01" data-ei-month="${esc(m.id)}" data-ei-idx="${idx}" data-ei-field="amount" value="${num(it.amount).toFixed(2)}" title="${hasHist?'Verrouillé : un historique de transfert existe sur cette ligne':'Montant unitaire (€)'}" ${hasHist?'disabled':''} style="${lockStyle}">
                   <span class="ei-sub" title="${esc(trTitle)}">${fmt(effSub)}</span>
                   <button type="button" class="ei-del" data-ei-del="${esc(m.id)}" data-ei-idx="${idx}" title="Supprimer la ligne">×</button>
                 </div>`;
@@ -4355,12 +4372,16 @@ function openExtraIncomeTransferModal(monthId, fromIdx){
           toBeforeAmount:tBefore,
           toAfterAmount:tAfter
         });
-        list[fIdx].qty=1;
-        list[fIdx].amount=fAfter;
-        list[fIdx].afterAmountSynced=true;
-        list[tIdx].qty=1;
-        list[tIdx].amount=tAfter;
-        list[tIdx].afterAmountSynced=true;
+        if(list[fIdx].isBankAccount){
+          list[fIdx].qty=1;
+          list[fIdx].amount=fAfter;
+          list[fIdx].afterAmountSynced=true;
+        }
+        if(list[tIdx].isBankAccount){
+          list[tIdx].qty=1;
+          list[tIdx].amount=tAfter;
+          list[tIdx].afterAmountSynced=true;
+        }
         closeModal();
         save();
         render();
