@@ -314,24 +314,6 @@ th.top-kpi-hdr.is-actual-current{
 .kpi-grid .k-val{color:#1e293b;font-weight:600;font-size:11px}
 .kpi-grid .k-val.pos{color:var(--green-ink)}
 .kpi-grid .k-val.neg{color:var(--red-ink)}
-.kpi-grid .solde-subtotal-row{
-  grid-column:3 / 4;
-  display:grid;
-  grid-template-columns:1fr auto;
-  column-gap:4px;
-  align-items:center;
-  justify-items:end;
-  background:#fce7f3;
-  border:1px solid #fbcfe8;
-  border-radius:4px;
-  padding:1px 4px;
-  font-variant-numeric:tabular-nums;
-  line-height:1.25;
-}
-.kpi-grid .solde-subtotal-row .k-val{
-  color:#9d174d;
-  font-weight:700;
-}
 
 /* Lignes d'entrées d'argent supplémentaires (entre Dispo/Planifié et PAS/Mutuelle/Solde) */
 th.extra-income-hdr{
@@ -1826,7 +1808,7 @@ function computeSoldeMap(){
     const sumProv=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
     const radVal=Math.round((sumProv-sumExp)*100)/100;
     const withoutGoals=Math.round((-radVal+extraIncomeTotal(m.id))*100)/100;
-    const total=Math.round((carry+withoutGoals)*100)/100;
+    const total=Math.round((carry+withoutGoals-projExp)*100)/100;
     map[m.id]={withoutGoals,raw:withoutGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
     carry=total;
   }
@@ -2360,7 +2342,6 @@ function suiviBudget(isForecast=false){
             const soldeCarryIn=num(soldeInfo.carryIn);
             const rawSoldeNoGoal=Math.round((-radValKpi+extraIncomeTotal(m.id))*100)/100;
             const soldeNoGoal=soldeCarryIn<-0.004 ? Math.min(0, rawSoldeNoGoal) : rawSoldeNoGoal;
-            const soldeSubTotal=Math.round((soldeNoGoal+soldeVal)*100)/100;
             const bnkValKpi=Math.round(ensureExtraIncomes(m.id).filter(it=>Boolean(it.isBankAccount)).reduce((a,it)=>a+extraIncomeEffectiveAmount(m.id,it),0)*100)/100;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
@@ -2381,14 +2362,10 @@ function suiviBudget(isForecast=false){
                   <span class="k-lbl">RAD:</span>
                   <span class="k-val" style="font-weight:400;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(radValKpi)}</span>
                 </div>
-                <div style="grid-column:3 / 4;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
+                ${(Math.abs(soldeVal)>0.004 || Math.abs(soldeCarryIn)>0.004)?`<div style="grid-column:3 / 4;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
                   <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
-                </div>
-                <div class="solde-subtotal-row" title="Sous-total de la colonne Solde (Solde hors projets + Solde Prj)">
-                  <span class="k-val">${fmt(soldeSubTotal)}</span>
-                  <span style="font-size:9px;color:#be185d;font-weight:600;justify-self:start">S-tot</span>
-                </div>
+                </div>`:''}
               </div>
             </th>`;
           }).join('')}
@@ -4489,22 +4466,36 @@ function openProjectExpensesModal(monthId, goalIdx=0, goalLabel=''){
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--line);font-size:13px">
       <button type="button" class="pastel-lav-btn" id="peAddRowBtn" style="padding:5px 10px;font-size:12px">+ Ajouter une dépense</button>
-      <span>Total à imputer : <strong>${fmt(total)}</strong></span>
+      <span>Total à imputer : <strong id="peTotalAmt">${fmt(total)}</strong></span>
     </div>`;
   };
   const mount=()=>{
     const body=$('#modalRoot .modal-body');
     const bind=()=>{
-      body.querySelectorAll('[data-pe-label]').forEach(inp=>inp.addEventListener('change',()=>{
-        const r=draftRows[Number(inp.dataset.peLabel)];
-        if(r) r.label=inp.value;
-      }));
-      body.querySelectorAll('[data-pe-amount]').forEach(inp=>inp.addEventListener('change',()=>{
-        const r=draftRows[Number(inp.dataset.peAmount)];
-        if(r) r.amount=Math.round((Number(String(inp.value).replace(',','.'))||0)*100)/100;
-        body.innerHTML=renderRows();
-        bind();
-      }));
+      body.querySelectorAll('[data-pe-label]').forEach(inp=>{
+        inp.addEventListener('input',()=>{
+          const r=draftRows[Number(inp.dataset.peLabel)];
+          if(r) r.label=inp.value;
+        });
+        inp.addEventListener('change',()=>{
+          const r=draftRows[Number(inp.dataset.peLabel)];
+          if(r) r.label=inp.value;
+        });
+      });
+      body.querySelectorAll('[data-pe-amount]').forEach(inp=>{
+        inp.addEventListener('input',()=>{
+          const r=draftRows[Number(inp.dataset.peAmount)];
+          if(r) r.amount=Math.round((Number(String(inp.value).replace(',','.'))||0)*100)/100;
+          const totalEl=body.querySelector('#peTotalAmt');
+          if(totalEl) totalEl.textContent=fmt(draftRows.reduce((a,it)=>a+num(it.amount),0));
+        });
+        inp.addEventListener('change',()=>{
+          const r=draftRows[Number(inp.dataset.peAmount)];
+          if(r) r.amount=Math.round((Number(String(inp.value).replace(',','.'))||0)*100)/100;
+          body.innerHTML=renderRows();
+          bind();
+        });
+      });
       body.querySelectorAll('[data-pe-del]').forEach(btn=>btn.addEventListener('click',()=>{
         draftRows.splice(Number(btn.dataset.peDel),1);
         body.innerHTML=renderRows();
