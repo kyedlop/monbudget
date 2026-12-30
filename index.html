@@ -1821,21 +1821,14 @@ function computeSoldeMap(){
   const ms=months();
   let carry=0;
   for(const m of ms){
-    const goals=investmentGoalsTotal(m.id);
     const projExp=projectExpensesTotal(m.id);
-    const withoutGoals=Math.round((netSalary(m.id)+extraIncomeTotal(m.id)-provisionsTotal(m.id))*100)/100;
-    const hasProjectImpact=(Math.abs(goals)>0.004) || (Math.abs(carry)>0.004) || (Math.abs(projExp)>0.004);
-    if(!hasProjectImpact){
-      map[m.id]={withoutGoals,raw:0,carryIn:0,projExp:0,solde:0};
-      carry=0;
-    }else{
-      // Une dépense projet effectuée réduit le besoin restant du solde (Prj) :
-      // ex. -123368,14 € + 200 € d'achat = -123168,14 €
-      const rawWithGoals=Math.round((withoutGoals-goals+projExp)*100)/100;
-      const total=Math.round((rawWithGoals+carry)*100)/100;
-      map[m.id]={withoutGoals,raw:rawWithGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
-      carry=total<0?total:0;
-    }
+    const sumExp=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
+    const sumProv=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
+    const radVal=Math.round((sumProv-sumExp)*100)/100;
+    const withoutGoals=Math.round((-radVal+extraIncomeTotal(m.id))*100)/100;
+    const total=Math.round((carry+withoutGoals)*100)/100;
+    map[m.id]={withoutGoals,raw:withoutGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
+    carry=total;
   }
   return map;
 }
