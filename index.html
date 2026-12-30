@@ -2348,6 +2348,7 @@ function suiviBudget(isForecast=false){
             const sumProvKpi=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
             const radValKpi=Math.round((sumProvKpi-sumExpKpi)*100)/100;
             const bnkValKpi=Math.round(ensureExtraIncomes(m.id).filter(it=>Boolean(it.isBankAccount)).reduce((a,it)=>a+extraIncomeEffectiveAmount(m.id,it),0)*100)/100;
+            const soldePrjDisplay=(!(Math.abs(soldeNoGoal)>0.004) && radValKpi>0.004)?Math.round((soldeVal-radValKpi)*100)/100:soldeVal;
             return `<th colspan="${colSpanMonth}" class="${cls}">
               <div class="kpi-grid">
                 <span class="k-lbl">PAS</span>
@@ -2368,7 +2369,7 @@ function suiviBudget(isForecast=false){
                   <span class="k-val" style="font-weight:400;${radValKpi<-0.004?'color:var(--red-ink);':'color:#1e293b;'}">${fmt(radValKpi)}</span>
                 </div>
                 <div style="grid-column:3 / 4;display:grid;grid-template-columns:1fr auto;column-gap:4px;align-items:center;justify-items:end;font-variant-numeric:tabular-nums">
-                  <span class="k-val cumul-dbl ${Math.abs(soldeVal)>0.004?(soldeVal>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldeVal)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldeVal)}</span>
+                  <span class="k-val cumul-dbl ${Math.abs(soldePrjDisplay)>0.004?(soldePrjDisplay>0.004?'pos':'neg'):'muted'}" data-dbl-proj-exp="${esc(m.id)}" style="padding:0 3px;border-radius:3px;${Math.abs(soldePrjDisplay)>0.004?'background:#fef08a;':''}" title="Double-cliquez pour imputer des dépenses liées au projet (réduit le solde Prj)">${fmt(soldePrjDisplay)}</span>
                   <span class="muted cumul-dbl" data-dbl-proj-exp="${esc(m.id)}" style="font-size:9.5px;font-weight:600;justify-self:start" title="Double-cliquez pour imputer des dépenses liées au projet">(Prj)</span>
                 </div>
               </div>
