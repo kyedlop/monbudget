@@ -1813,8 +1813,15 @@ function computeSoldeMap(){
     }else{
       // Une dépense projet effectuée réduit le besoin restant du solde (Prj) :
       // ex. -123368,14 € + 200 € d'achat = -123168,14 €
+      // Formule corrigée : (Prj) = (Prj) - rad si rad est positif
+      const sumExp=data.categories.reduce((a,c)=>a+num(c.monthlyExpenses?.[m.id]),0);
+      const sumProv=data.categories.reduce((a,c)=>a+num(c.monthlyProvisions?.[m.id]),0);
+      const rad=Math.round((sumProv-sumExp)*100)/100;
       const rawWithGoals=Math.round((withoutGoals-goals+projExp)*100)/100;
-      const total=Math.round((rawWithGoals+carry)*100)/100;
+      let total=Math.round((rawWithGoals+carry)*100)/100;
+      if(rad>0){
+        total=Math.round((total-rad)*100)/100;
+      }
       map[m.id]={withoutGoals,raw:rawWithGoals,carryIn:Math.round(carry*100)/100,projExp:Math.round(projExp*100)/100,solde:total};
       carry=total<0?total:0;
     }
