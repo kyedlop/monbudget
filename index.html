@@ -2104,15 +2104,7 @@ function getMovementsFor(categoryId,monthId){
     running=ev.cumulAfter;
   }
 
-  const result=histoTxs.map(t=>({
-    kind:'histo',
-    id:t.id,
-    date:monthLabel(t.month),
-    amount:num(t.amount),
-    cumulValue:baseCumulAfterHisto
-  }));
-
-  return [...events.slice().reverse(),...result];
+  return events.slice().reverse();
 }
 
 function formatCumulTrace(before,after){
@@ -2462,15 +2454,6 @@ function suiviBudget(isForecast=false){
             return `<td colspan="${colSpanMonth}" class="month-start month-col-${i} ${isCur?'cur-left cur-right is-actual-current':''}">
               <div class="hist-box">
                 ${movs.length?movs.map(mv=>{
-                  if(mv.kind==='histo'){
-                    const badgeCls=mv.cumulValue>0.004?'pos':mv.cumulValue<-0.004?'neg':'';
-                    return `<div class="hist-item">
-                      <span class="hist-left"><span class="pill">Histo</span></span>
-                      <span class="hist-amt-histo">Dépenses : ${fmt(mv.amount)}</span>
-                      <span class="hist-mid"><span class="histo-cumul-badge ${badgeCls}" title="Cumulé">Cumulé : ${fmt(mv.cumulValue)}</span></span>
-                      <span class="hist-act"></span>
-                    </div>`;
-                  }
                   const dtBadge=mv.dateTime?`<span class="muted" style="font-size:10px;white-space:nowrap">${esc(mv.dateTime)}</span>`:'';
                   if(mv.kind==='cumul-adj'){
                     const isPos=mv.amount>=0;
