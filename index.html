@@ -1606,9 +1606,7 @@ function applyBankDebitToExtraIncome(monthId, bankLabel, amount, dateStr, isoStr
     afterAmount:afterVal
   });
   if(bankItem){
-    bankItem.qty=1;
-    bankItem.amount=afterVal;
-    bankItem.afterAmountSynced=true;
+    delete bankItem.afterAmountSynced;
   }
 }
 
@@ -1620,9 +1618,7 @@ function adjustBankBalanceByDelta(monthId, bankLabel, delta){
   if(!bankItem) return false;
   const curVal=extraIncomeEffectiveAmount(monthId, bankItem);
   const newVal=Math.round((curVal+delta)*100)/100;
-  bankItem.qty=1;
-  bankItem.amount=newVal;
-  bankItem.afterAmountSynced=true;
+  delete bankItem.afterAmountSynced;
   return true;
 }
 function revertExtraIncomeTransfer(t){
@@ -1652,15 +1648,8 @@ function hasExtraIncomeTransferHistory(monthId, label){
 function extraIncomeTransferDelta(monthId, label){
   const key=String(label||'').trim().toLowerCase();
   if(!key) return 0;
-  const list=ensureExtraIncomes(monthId);
-  const item=list.find(it=>String(it.label||'').trim().toLowerCase()===key);
-  if(item && item.isBankAccount && item.afterAmountSynced) return 0;
   return ensureExtraIncomeTransfers()
-    .filter(t=>{
-      if(t.month!==monthId) return false;
-      if(item && item.isBankAccount && (t.beforeAmount!==undefined || t.toBeforeAmount!==undefined)) return false;
-      return true;
-    })
+    .filter(t=>t.month===monthId)
     .reduce((a,t)=>{
       const f=String(t.fromLabel||'').trim().toLowerCase();
       const to=String(t.toLabel||'').trim().toLowerCase();
@@ -3498,12 +3487,8 @@ function wire(){
       toBeforeAmount:tBefore,
       toAfterAmount:tAfter
     });
-    list[fIdx].qty=1;
-    list[fIdx].amount=fAfter;
-    list[fIdx].afterAmountSynced=true;
-    list[tIdx].qty=1;
-    list[tIdx].amount=tAfter;
-    list[tIdx].afterAmountSynced=true;
+    delete list[fIdx].afterAmountSynced;
+    delete list[tIdx].afterAmountSynced;
     showQuickTransferForm=false;
     save();
     render();
@@ -4427,9 +4412,7 @@ function openBankIncomeModal(monthId, itemIdx){
           beforeAmount:beforeVal,
           afterAmount:afterVal
         });
-        item.qty=1;
-        item.amount=afterVal;
-        if(item.isBankAccount) item.afterAmountSynced=true;
+        if(item.isBankAccount) delete item.afterAmountSynced;
         closeModal();
         save();
         render();
@@ -4500,14 +4483,10 @@ function openExtraIncomeTransferModal(monthId, fromIdx){
           toAfterAmount:tAfter
         });
         if(list[fIdx].isBankAccount){
-          list[fIdx].qty=1;
-          list[fIdx].amount=fAfter;
-          list[fIdx].afterAmountSynced=true;
+          delete list[fIdx].afterAmountSynced;
         }
         if(list[tIdx].isBankAccount){
-          list[tIdx].qty=1;
-          list[tIdx].amount=tAfter;
-          list[tIdx].afterAmountSynced=true;
+          delete list[tIdx].afterAmountSynced;
         }
         closeModal();
         save();
