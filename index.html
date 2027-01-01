@@ -1646,7 +1646,7 @@ function nextCategoryCode(){
 const catCode=(c,ci)=>c?.code||String((ci+1)*10).padStart(3,'0');
 const subCode=(c,p,si)=>p?.code||`${catCode(c,0)}-${String(si+1).padStart(2,'0')}`;
 
-const save=()=>{if(!data)return;data.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(data));$('#status').textContent='Enregistré en local ('+sourceSummaryLabel()+') · '+new Date().toLocaleString('fr-FR');if(syncCfg.autoSync){syncNow(false);}}catch(e){$('#status').textContent='Stockage local indisponible ou saturé. Exportez votre sauvegarde.'}};
+let save=()=>{if(!data)return;data.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(data));$('#status').textContent='Enregistré en local ('+sourceSummaryLabel()+') · '+new Date().toLocaleString('fr-FR');if(syncCfg.autoSync){syncNow(false);}}catch(e){$('#status').textContent='Stockage local indisponible ou saturé. Exportez votre sauvegarde.'}};
 function salaryFor(id){return data.salaryParameters.monthly[id]||{}}
 function provisionsTotal(id){return data.categories.reduce((a,c)=>a+num(c.monthlyProvisions[id]),0)}
 const DEFAULT_EXTRA_INCOMES=[
