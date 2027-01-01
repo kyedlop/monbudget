@@ -1521,16 +1521,25 @@ function connectOneDriveOAuth(){
   const url=`https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${scope}&state=onedrive`;
   window.open(url,'_blank','noopener');
 }
+function isGDriveTokenValid(){
+  if(!syncCfg.gdriveToken) return false;
+  if(syncCfg.tokenExpiresAt && Date.now()>=Number(syncCfg.tokenExpiresAt)-15000) return false;
+  return true;
+}
 function consumeOAuthHashToken(){
   const h=window.location.hash||'';
   if(!h.includes('access_token=')) return;
   const params=new URLSearchParams(h.slice(1));
   const tok=params.get('access_token');
   const st=params.get('state');
+  const expIn=Number(params.get('expires_in')||3600);
   if(!tok) return;
   if(st==='gdrive'){
     syncCfg.gdriveToken=tok;
+    syncCfg.tokenExpiresAt=Date.now()+(expIn*1000);
+    syncCfg.loggedOut=false;
     syncCfg.provider='gdrive';
+    syncCfg.defaultSource='gdrive';
     saveSyncCfg();
     setStatusText('Google Drive connecté pour cette session.');
   }else if(st==='onedrive'){
@@ -4981,6 +4990,8 @@ syncCfg={
   autoSync:true,
   gdriveClientId:'',
   gdriveToken:'',
+  tokenExpiresAt:0,
+  loggedOut:false,
   gdriveFileId:'',
   lastSyncAt:''
 };
@@ -5142,7 +5153,7 @@ syncNow=async function(forcePrompt=false){
   const payloadStr=JSON.stringify(data,null,2);
   try{
     const mode=syncCfg.defaultSource||'gdrive';
-    if(mode==='gdrive' && syncCfg.gdriveToken){
+    if(mode==='gdrive' && isGDriveTokenValid()){
       const fileId=syncCfg.gdriveFileId || await ensureDriveBudgetFileId();
       syncCfg.gdriveFileId=fileId;
       await uploadToGoogleDrive(payloadStr);
@@ -5159,7 +5170,14 @@ syncNow=async function(forcePrompt=false){
       }
     }
   }catch(err){
-    setStatusText('Local OK (synchro à vérifier : '+err.message+')');
+    if(err && /HTTP 401/.test(String(err.message||''))){
+      syncCfg.gdriveToken='';
+      syncCfg.tokenExpiresAt=0;
+      saveSyncCfg();
+      setStatusText('Session Google Drive expirée (401) : reconnectez-vous pour mettre à jour monbudget.json.');
+    }else{
+      setStatusText('Local OK (synchro à vérifier : '+err.message+')');
+    }
   }
   driveSyncInFlight=false;
   return false;
@@ -5174,6 +5192,7 @@ document.addEventListener('click',async e=>{
   }else if(t.id==='continueLocalBtn'){
     syncCfg.defaultSource='local';
     syncCfg.provider='local';
+    syncCfg.loggedOut=false;
     saveSyncCfg();
     showMainApp();
     render();
@@ -5222,16 +5241,30 @@ document.addEventListener('click',async e=>{
 });
 
 $('#authActionBtn').onclick=async()=>{
-  if(gUser){
+  if(gUser || syncCfg.gdriveToken){
+    const oldToken=syncCfg.gdriveToken;
     syncCfg.gdriveToken='';
+    syncCfg.tokenExpiresAt=0;
+    syncCfg.loggedOut=true;
+    syncCfg.defaultSource='';
     gUser=null;
     saveSyncCfg();
     updateAuthUI();
     showAuthScreen();
+    if(oldToken){
+      fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(oldToken),{method:'POST'}).catch(()=>{});
+    }
   }else{
+    syncCfg.loggedOut=false;
     connectGoogleDriveOAuth();
   }
 };
+
+window.addEventListener('beforeunload',()=>{
+  if(data && syncCfg.autoSync!==false && isGDriveTokenValid() && (syncCfg.defaultSource||'gdrive')==='gdrive'){
+    syncNow(false);
+  }
+});
 
 loadSyncCfg();
 consumeOAuthHashToken();
@@ -5250,13 +5283,22 @@ try{
 }catch(e){}
 
 (async()=>{
-  if(syncCfg.gdriveToken){
+  if(syncCfg.loggedOut){
+    showAuthScreen();
+    return;
+  }
+  if(isGDriveTokenValid()){
     await fetchGoogleUserInfo();
     showMainApp();
     try{await pullBudgetFromDrive();}catch(e){render();}
     return;
   }
-  if(syncCfg.defaultSource==='local' || data){
+  if(syncCfg.defaultSource==='gdrive' && syncCfg.gdriveClientId){
+    showAuthScreen();
+    setAuthMsg('Session Google expirée : reconnectez-vous pour synchroniser monbudget.json.');
+    return;
+  }
+  if(syncCfg.defaultSource==='local' && data){
     showMainApp();
     render();
     return;
