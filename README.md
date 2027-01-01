@@ -1,2 +1,2 @@
 # MonBudget
-Application personnelle de gestion de budget
+(01.01.2027) Beta Version
