@@ -1308,26 +1308,17 @@ input[type="number"]{
 .quick-expense-inline .formgrid label{color:#46536b;font-weight:600;display:grid;gap:4px;font-size:12.5px}
 .quick-expense-inline input,.quick-expense-inline select{width:100%;padding:8px 10px;font-size:14px;border-radius:10px;border:1.5px solid #dce5f5;background:#fff}
 .quick-expense-actions{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
-</style><script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
 <section id="authScreen" class="auth-screen" aria-label="Budget de KYedlop">
   <div class="auth-card">
-    <h1 style="margin-bottom:10px">Budget de KYedlop</h1>
-    <p>Connectez-vous avec Google pour synchroniser <code>AI Data/monbudget/monbudget.json</code> ou continuez en mode fichier local.</p>
+    <h1 style="margin-bottom:20px">Budget de KYedlop</h1>
     <button type="button" class="google-btn" id="googleSignInBtn">
       <span>G</span>
-      <span>Continuer avec Google Drive</span>
+      <span>Continuer avec Google</span>
     </button>
-    <button type="button" class="soft" id="continueLocalBtn" style="width:100%;margin-top:10px;padding:10px 14px">
-      Continuer avec un fichier local
-    </button>
-    <div class="auth-cfg">
-      <label>Google OAuth Client ID (Drive)
-        <input id="authGDriveClientId" type="text" placeholder="xxxxx.apps.googleusercontent.com">
-      </label>
-      <button type="button" class="soft" id="saveAuthGDriveCfgBtn">Enregistrer le Client ID</button>
-    </div>
     <div class="auth-msg" id="authMsg"></div>
   </div>
 </section>
@@ -1521,25 +1512,16 @@ function connectOneDriveOAuth(){
   const url=`https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${scope}&state=onedrive`;
   window.open(url,'_blank','noopener');
 }
-function isGDriveTokenValid(){
-  if(!syncCfg.gdriveToken) return false;
-  if(syncCfg.tokenExpiresAt && Date.now()>=Number(syncCfg.tokenExpiresAt)-15000) return false;
-  return true;
-}
 function consumeOAuthHashToken(){
   const h=window.location.hash||'';
   if(!h.includes('access_token=')) return;
   const params=new URLSearchParams(h.slice(1));
   const tok=params.get('access_token');
   const st=params.get('state');
-  const expIn=Number(params.get('expires_in')||3600);
   if(!tok) return;
   if(st==='gdrive'){
     syncCfg.gdriveToken=tok;
-    syncCfg.tokenExpiresAt=Date.now()+(expIn*1000);
-    syncCfg.loggedOut=false;
     syncCfg.provider='gdrive';
-    syncCfg.defaultSource='gdrive';
     saveSyncCfg();
     setStatusText('Google Drive connecté pour cette session.');
   }else if(st==='onedrive'){
@@ -1655,7 +1637,7 @@ function nextCategoryCode(){
 const catCode=(c,ci)=>c?.code||String((ci+1)*10).padStart(3,'0');
 const subCode=(c,p,si)=>p?.code||`${catCode(c,0)}-${String(si+1).padStart(2,'0')}`;
 
-let save=()=>{if(!data)return;data.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(data));$('#status').textContent='Enregistré en local ('+sourceSummaryLabel()+') · '+new Date().toLocaleString('fr-FR');if(syncCfg.autoSync){syncNow(false);}}catch(e){$('#status').textContent='Stockage local indisponible ou saturé. Exportez votre sauvegarde.'}};
+const save=()=>{if(!data)return;data.updatedAt=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(data));$('#status').textContent='Enregistré en local ('+sourceSummaryLabel()+') · '+new Date().toLocaleString('fr-FR');if(syncCfg.autoSync){syncNow(false);if(sbClient&&sbUser)pushBudgetToSupabase(false);}}catch(e){$('#status').textContent='Stockage local indisponible ou saturé. Exportez votre sauvegarde.'}};
 function salaryFor(id){return data.salaryParameters.monthly[id]||{}}
 function provisionsTotal(id){return data.categories.reduce((a,c)=>a+num(c.monthlyProvisions[id]),0)}
 const DEFAULT_EXTRA_INCOMES=[
@@ -3127,65 +3109,44 @@ function renderDashboardCharts(){
 }
 
 function profileView(){
-  if(!gUser){
-    return `<section class="section card" style="max-width:560px;margin:14px auto;padding:18px">
-      <h3 style="margin:0 0 6px">Compte Google Drive</h3>
-      <p class="muted" style="margin:0 0 10px">Non connecté. Connectez-vous pour synchroniser <code>AI Data/monbudget/monbudget.json</code>.</p>
-      <button type="button" class="primary" id="profileLoginBtn">Connecter Google Drive</button>
+  if(!sbUser){
+    return `<section class="section card" style="max-width:520px;margin:24px auto;text-align:center;padding:28px 22px">
+      <h3 style="margin-top:0">Profil Google</h3>
+      <p class="muted">Vous n’êtes pas connecté avec Google.</p>
+      <button type="button" class="primary" id="profileLoginBtn">Se connecter avec Google</button>
     </section>`;
   }
-  return `<section class="section card" style="max-width:560px;margin:14px auto;padding:18px">
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-      ${gUser.picture?`<img src="${esc(gUser.picture)}" alt="Profil" style="width:52px;height:52px;border-radius:50%;object-fit:cover">`:''}
+  const meta=sbUser.user_metadata||{};
+  const avatar=meta.avatar_url||meta.picture||'';
+  const fullName=meta.full_name||meta.name||'Utilisateur Google';
+  const email=sbUser.email||meta.email||'—';
+  const provider=sbUser.app_metadata?.provider||'google';
+  const createdAt=sbUser.created_at?new Date(sbUser.created_at).toLocaleString('fr-FR'):'—';
+  const lastSignIn=sbUser.last_sign_in_at?new Date(sbUser.last_sign_in_at).toLocaleString('fr-FR'):'—';
+  const initials=fullName.split(/\s+/).map(p=>p[0]).join('').slice(0,2).toUpperCase()||'G';
+  return `<section class="section card" style="max-width:560px;margin:18px auto;padding:24px">
+    <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+      ${avatar?`<img src="${esc(avatar)}" alt="Photo de profil" style="width:68px;height:68px;border-radius:50%;object-fit:cover;border:2px solid #dfe7fb">`:`<div style="width:68px;height:68px;border-radius:50%;background:var(--blue);color:var(--blue-ink);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700">${esc(initials)}</div>`}
       <div>
-        <h3 style="margin:0 0 2px">${esc(gUser.name||'Utilisateur Google')}</h3>
-        <div class="muted">${esc(gUser.email||'')}</div>
+        <h3 style="margin:0 0 4px;font-size:19px">${esc(fullName)}</h3>
+        <div class="muted" style="font-size:13.5px">${esc(email)}</div>
       </div>
+    </div>
+    <div class="table-wrap" style="box-shadow:none">
+      <table class="compact-table" style="min-width:100%">
+        <tbody>
+          <tr><th style="width:42%">Nom complet</th><td>${esc(fullName)}</td></tr>
+          <tr><th>Adresse e-mail</th><td>${esc(email)}</td></tr>
+          <tr><th>Dernière connexion</th><td>${esc(lastSignIn)}</td></tr>
+        </tbody>
+      </table>
     </div>
   </section>`;
 }
 
 function settings(){
   let s=salaryFor(selectedMonth);
-  const mode=syncCfg.defaultSource||'gdrive';
-  const lastSync=syncCfg.lastSyncAt?new Date(syncCfg.lastSyncAt).toLocaleString('fr-FR'):'Jamais';
-  const drivePath=`${syncCfg.gdriveFolderRoot||'AI Data'}/${syncCfg.gdriveFolderApp||'monbudget'}/${syncCfg.fileName||'monbudget.json'}`;
   return `${profileView()}
-  <section class="section card">
-    <h3>Source de données &amp; synchronisation automatique</h3>
-    <p class="muted">Choisissez par défaut où <strong>monbudget.json</strong> est enregistré. À chaque modification, le fichier est mis à jour automatiquement.</p>
-    <div class="formgrid">
-      <label>Source par défaut
-        <select id="defaultSourceSelect">
-          <option value="gdrive" ${mode==='gdrive'?'selected':''}>Google Drive (${esc(drivePath)})</option>
-          <option value="local" ${mode==='local'?'selected':''}>Fichier local (téléphone, tablette, Mac, PC)</option>
-        </select>
-      </label>
-      <label>Mise à jour automatique à chaque modification
-        <select id="autoSyncSelect">
-          <option value="1" ${syncCfg.autoSync!==false?'selected':''}>Activée</option>
-          <option value="0" ${syncCfg.autoSync===false?'selected':''}>Désactivée</option>
-        </select>
-      </label>
-      <label>Google OAuth Client ID
-        <input id="gdriveClientIdInput" type="text" value="${esc(syncCfg.gdriveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com">
-      </label>
-      <label>Nom du fichier JSON
-        <input id="syncFileNameInput" type="text" value="${esc(syncCfg.fileName||'monbudget.json')}" placeholder="monbudget.json">
-      </label>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-      <button type="button" class="primary" id="saveSyncCfgBtn">Enregistrer les paramètres</button>
-      <button type="button" class="pastel-lav-btn" id="connectGDriveBtn">Connecter Google Drive</button>
-      <button type="button" class="pastel-teal-btn" id="pullGDriveBtn">Charger depuis Drive</button>
-      <button type="button" class="soft" id="syncNowBtn">Synchroniser maintenant</button>
-      <button type="button" class="pastel-peach-btn" id="pickLocalFileBtn">Lier / Charger fichier local</button>
-      <button type="button" class="soft" id="downloadLocalJsonBtn">Télécharger monbudget.json</button>
-    </div>
-    <p class="muted" style="font-size:12px;margin:10px 0 0">
-      Chemin Drive : <strong>${esc(drivePath)}</strong> · ID fichier : <strong>${esc(syncCfg.gdriveFileId||'Non résolu')}</strong> · Dernière synchro : <strong>${esc(lastSync)}</strong>
-    </p>
-  </section>
   ${shell('',true)}
   <div class="grid">
     <div class="card metric pastel-blue"><div class="label">Net versé</div><div class="value">${fmt(s.netAPayer)}</div></div>
@@ -4065,7 +4026,7 @@ function wire(){
 
   document.querySelectorAll('[data-add-expense]').forEach(b=>b.addEventListener('click',()=>addCategoryExpense(b.dataset.addExpense)));
   $('#saveSalary')?.addEventListener('click',saveSalary);
-  $('#profileLoginBtn')?.addEventListener('click',()=>{connectGoogleDriveOAuth();});
+  $('#profileLoginBtn')?.addEventListener('click',()=>{sbCfg.localOnly=false;saveSbCfg();showAuthScreen();});
   $('#saveSyncCfgBtn')?.addEventListener('click',()=>{
     syncCfg.autoSync=!!$('#syncAutoChk')?.checked;
     syncCfg.gdriveClientId=($('#gdriveClientIdInput')?.value||'').trim();
@@ -4088,7 +4049,20 @@ function wire(){
     connectOneDriveOAuth();
   });
   $('#syncNowBtn')?.addEventListener('click',()=>syncNow(true));
-
+  $('#saveSbCfgBtn')?.addEventListener('click',async()=>{
+    sbCfg.url=($('#cfgSbUrl')?.value||'').trim();
+    sbCfg.anonKey=($('#cfgSbKey')?.value||'').trim();
+    saveSbCfg();
+    initSupabaseClient();
+    if(sbClient){
+      const {data:sess}=await sbClient.auth.getSession();
+      sbUser=sess?.session?.user||null;
+      updateAuthUI();
+    }
+    setStatusText('Configuration Supabase enregistrée.');
+  });
+  $('#pullSbBtn')?.addEventListener('click',()=>pullBudgetFromSupabase());
+  $('#pushSbBtn')?.addEventListener('click',()=>pushBudgetToSupabase(true));
 }
 
 function syncCategoryProvision(c,mid){
@@ -4975,330 +4949,295 @@ if(isIpadDevice) document.body.classList.add('is-ipad');
 const isMobileDevice=window.matchMedia('(max-width:768px)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 if(isMobileDevice) tab='quick';
 
-/* === Google Drive (AI Data/monbudget/monbudget.json) & Fichier Local === */
-const GDRIVE_CFG_KEY='monbudget.gdrive.cfg.v1';
-let gUser=null;
-let syncTimer=null;
-let driveSyncInFlight=false;
+/* === Supabase Auth & Base de données user_budgets === */
+const DEFAULT_SUPABASE_URL='https://fqcvvawttqwbkhmecwsq.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY='sb_publishable_AYHuWfNiDLQ1NWgxPPT7BA_yaXMxxyQ';
+const SB_CFG_KEY='monbudget.supabase.cfg.v1';
+const SB_TABLE='user_budgets';
 
-syncCfg={
-  defaultSource:'gdrive', // 'gdrive' | 'local'
-  provider:'gdrive',
-  fileName:'monbudget.json',
-  gdriveFolderRoot:'AI Data',
-  gdriveFolderApp:'monbudget',
-  autoSync:true,
-  gdriveClientId:'',
-  gdriveToken:'',
-  tokenExpiresAt:0,
-  loggedOut:false,
-  gdriveFileId:'',
-  lastSyncAt:''
-};
-loadSyncCfg();
+let sbCfg={ url:DEFAULT_SUPABASE_URL, anonKey:DEFAULT_SUPABASE_ANON_KEY, localOnly:false };
+let sbClient=null;
+let sbUser=null;
+let sbSyncTimer=null;
+let sbSyncing=false;
 
-function setAuthMsg(msg){const el=$('#authMsg');if(el)el.textContent=msg||'';}
-function showAuthScreen(){$('#authScreen')?.classList.remove('hide');$('#mainAppWrap')?.classList.add('hide');}
-function showMainApp(){$('#authScreen')?.classList.add('hide');$('#mainAppWrap')?.classList.remove('hide');}
-
+function loadSbCfg(){
+  try{
+    const raw=localStorage.getItem(SB_CFG_KEY);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      sbCfg={
+        url:(parsed.url||DEFAULT_SUPABASE_URL||'').trim(),
+        anonKey:(parsed.anonKey||DEFAULT_SUPABASE_ANON_KEY||'').trim(),
+        localOnly:parsed.localOnly===true
+      };
+    }
+  }catch(e){}
+}
+function saveSbCfg(){
+  try{localStorage.setItem(SB_CFG_KEY,JSON.stringify(sbCfg));}catch(e){}
+}
+function getSupabaseFactory(){
+  if(window.supabase && typeof window.supabase.createClient==='function') return window.supabase.createClient;
+  if(window.supabaseJs && typeof window.supabaseJs.createClient==='function') return window.supabaseJs.createClient;
+  return null;
+}
+function loadSupabaseSdkFallback(){
+  return new Promise(resolve=>{
+    if(getSupabaseFactory()) return resolve(true);
+    const urls=[
+      'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+      'https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js'
+    ];
+    let idx=0;
+    const tryNext=()=>{
+      if(idx>=urls.length) return resolve(false);
+      const s=document.createElement('script');
+      s.src=urls[idx++];
+      s.async=true;
+      s.onload=()=>resolve(Boolean(getSupabaseFactory()));
+      s.onerror=tryNext;
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+}
+function initSupabaseClient(){
+  sbClient=null;
+  const url=(sbCfg.url||'').trim();
+  const key=(sbCfg.anonKey||'').trim();
+  const factory=getSupabaseFactory();
+  if(!url || !key || !factory) return null;
+  sbClient=factory(url,key,{
+    auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}
+  });
+  return sbClient;
+}
+function setAuthMsg(msg){
+  const el=$('#authMsg');
+  if(el) el.textContent=msg||'';
+}
+function showAuthScreen(){
+  $('#authScreen')?.classList.remove('hide');
+  $('#mainAppWrap')?.classList.add('hide');
+}
+function showMainApp(){
+  $('#authScreen')?.classList.add('hide');
+  $('#mainAppWrap')?.classList.remove('hide');
+}
 function updateAuthUI(){
+  const pill=$('#userPill');
   const badge=$('#navUserBadge');
   const btn=$('#authActionBtn');
   const logoutIcon='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>';
-  if(gUser){
+  if(pill) pill.classList.add('hide');
+  if(sbUser){
     if(badge){
-      const firstName=String(gUser.given_name||gUser.name||gUser.email||'Google').split(/\s+/)[0];
+      const meta=sbUser.user_metadata||{};
+      const avatar=meta.avatar_url||meta.picture||'';
+      const fullName=String(meta.given_name||meta.full_name||meta.name||sbUser.email||'').trim();
+      const firstName=fullName.includes('@')?fullName.split('@')[0]:(fullName.split(/\s+/)[0]||'Profil');
       const initial=(firstName[0]||'G').toUpperCase();
-      badge.innerHTML=(gUser.picture?`<img src="${esc(gUser.picture)}" alt="${esc(firstName)}" referrerpolicy="no-referrer">`:`<span class="nav-user-initials">${esc(initial)}</span>`)+`<span>${esc(firstName)}</span>`;
+      badge.innerHTML=(avatar?`<img src="${esc(avatar)}" alt="${esc(firstName)}" referrerpolicy="no-referrer">`:`<span class="nav-user-initials">${esc(initial)}</span>`)+`<span>${esc(firstName)}</span>`;
       badge.classList.remove('hide');
     }
-    if(btn){btn.innerHTML=logoutIcon;btn.title='Déconnexion Google';btn.className='danger';}
+    if(btn){btn.innerHTML=logoutIcon;btn.title='Déconnexion';btn.setAttribute('aria-label','Déconnexion');btn.className='danger';}
   }else{
     if(badge){badge.innerHTML='';badge.classList.add('hide');}
-    if(btn){btn.innerHTML=logoutIcon;btn.title='Connexion Google Drive';btn.className='soft';}
+    if(btn){btn.innerHTML=logoutIcon;btn.title='Connexion Google';btn.setAttribute('aria-label','Connexion Google');btn.className='soft';}
   }
 }
-
-function profileView(){
-  if(!gUser){
-    return `<section class="section card" style="max-width:560px;margin:14px auto;padding:18px">
-      <h3 style="margin:0 0 6px">Compte Google Drive</h3>
-      <p class="muted" style="margin:0 0 10px">Non connecté. Connectez-vous pour synchroniser <code>AI Data/monbudget/monbudget.json</code>.</p>
-      <button type="button" class="primary" id="profileLoginBtn">Connecter Google Drive</button>
-    </section>`;
-  }
-  return `<section class="section card" style="max-width:560px;margin:14px auto;padding:18px">
-    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
-      ${gUser.picture?`<img src="${esc(gUser.picture)}" alt="Profil" style="width:52px;height:52px;border-radius:50%;object-fit:cover">`:''}
-      <div>
-        <h3 style="margin:0 0 2px">${esc(gUser.name||'Utilisateur Google')}</h3>
-        <div class="muted">${esc(gUser.email||'')}</div>
-      </div>
-    </div>
-  </section>`;
-}
-
-function connectGoogleDriveOAuth(){
-  const cid=(syncCfg.gdriveClientId||'').trim();
-  if(!cid){setAuthMsg('Renseignez votre Google OAuth Client ID.');alert('Renseignez votre Google OAuth Client ID dans Paramètres ou sur l’écran de connexion.');return;}
-  const redirectUri=window.location.href.split('#')[0].split('?')[0];
-  const scope=encodeURIComponent('https://www.googleapis.com/auth/drive.file openid email profile');
-  const url=`https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(cid)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=${scope}&state=gdrive&include_granted_scopes=true`;
-  window.location.assign(url);
-}
-
-async function fetchGoogleUserInfo(){
-  if(!syncCfg.gdriveToken) return null;
+async function signInWithGoogle(){
+  const btn=$('#googleSignInBtn');
+  if(btn) btn.disabled=true;
   try{
-    const res=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+syncCfg.gdriveToken}});
-    if(!res.ok) return null;
-    gUser=await res.json();
-    updateAuthUI();
-    return gUser;
-  }catch(e){return null;}
-}
-
-async function gdriveFindFolder(name, parentId='root'){
-  const q=encodeURIComponent(`name='${name.replace(/'/g,"'")}' and mimeType='application/vnd.google-apps.folder' and '${parentId}' in parents and trashed=false`);
-  const res=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,{
-    headers:{Authorization:'Bearer '+syncCfg.gdriveToken}
-  });
-  if(!res.ok) throw new Error('Drive folder lookup HTTP '+res.status);
-  const j=await res.json();
-  return j.files?.[0]?.id||null;
-}
-
-async function gdriveCreateFolder(name, parentId='root'){
-  const res=await fetch('https://www.googleapis.com/drive/v3/files',{
-    method:'POST',
-    headers:{Authorization:'Bearer '+syncCfg.gdriveToken,'Content-Type':'application/json'},
-    body:JSON.stringify({name,mimeType:'application/vnd.google-apps.folder',parents:[parentId]})
-  });
-  if(!res.ok) throw new Error('Drive folder create HTTP '+res.status);
-  const j=await res.json();
-  return j.id;
-}
-
-async function ensureDriveBudgetFileId(){
-  if(!syncCfg.gdriveToken) throw new Error('Token Google Drive absent');
-  const rootName=(syncCfg.gdriveFolderRoot||'AI Data').trim();
-  const appName=(syncCfg.gdriveFolderApp||'monbudget').trim();
-  const fileName=(syncCfg.fileName||'monbudget.json').trim();
-  let rootId=await gdriveFindFolder(rootName,'root');
-  if(!rootId) rootId=await gdriveCreateFolder(rootName,'root');
-  let appId=await gdriveFindFolder(appName,rootId);
-  if(!appId) appId=await gdriveCreateFolder(appName,rootId);
-  const q=encodeURIComponent(`name='${fileName.replace(/'/g,"'")}' and '${appId}' in parents and trashed=false`);
-  const res=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`,{
-    headers:{Authorization:'Bearer '+syncCfg.gdriveToken}
-  });
-  if(!res.ok) throw new Error('Drive file lookup HTTP '+res.status);
-  const j=await res.json();
-  if(j.files?.[0]?.id){
-    syncCfg.gdriveFileId=j.files[0].id;
-    saveSyncCfg();
-    return syncCfg.gdriveFileId;
-  }
-  const createRes=await fetch('https://www.googleapis.com/drive/v3/files',{
-    method:'POST',
-    headers:{Authorization:'Bearer '+syncCfg.gdriveToken,'Content-Type':'application/json'},
-    body:JSON.stringify({name:fileName,parents:[appId],mimeType:'application/json'})
-  });
-  if(!createRes.ok) throw new Error('Drive file create HTTP '+createRes.status);
-  const created=await createRes.json();
-  syncCfg.gdriveFileId=created.id;
-  saveSyncCfg();
-  return created.id;
-}
-
-async function pullBudgetFromDrive(){
-  const fileId=await ensureDriveBudgetFileId();
-  const res=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,{
-    headers:{Authorization:'Bearer '+syncCfg.gdriveToken}
-  });
-  if(!res.ok) throw new Error('Drive download HTTP '+res.status);
-  const txt=await res.text();
-  if(!txt || !txt.trim()){
-    if(data) await uploadToGoogleDrive(JSON.stringify(data,null,2));
-    return false;
-  }
-  await applyImportedJsonText(txt, syncCfg.fileName||'monbudget.json', 'gdrive');
-  syncCfg.lastSyncAt=new Date().toISOString();
-  saveSyncCfg();
-  setStatusText('Chargé depuis Google Drive ('+(syncCfg.fileName||'monbudget.json')+')');
-  return true;
-}
-
-// Remplacer la sauvegarde automatique pour appeler syncNow(false) avec debounce
-const _origSave=save;
-save=function(){
-  if(!data) return;
-  data.updatedAt=new Date().toISOString();
-  try{
-    localStorage.setItem(KEY,JSON.stringify(data));
-    setStatusText('Enregistré ('+sourceSummaryLabel()+') · '+new Date().toLocaleTimeString('fr-FR'));
-  }catch(e){
-    setStatusText('Stockage local indisponible ou saturé.');
-  }
-  if(syncCfg.autoSync!==false){
-    clearTimeout(syncTimer);
-    syncTimer=setTimeout(()=>syncNow(false),500);
-  }
-};
-
-const _origSyncNow=syncNow;
-syncNow=async function(forcePrompt=false){
-  if(!data || driveSyncInFlight) return false;
-  driveSyncInFlight=true;
-  const payloadStr=JSON.stringify(data,null,2);
-  try{
-    const mode=syncCfg.defaultSource||'gdrive';
-    if(mode==='gdrive' && isGDriveTokenValid()){
-      const fileId=syncCfg.gdriveFileId || await ensureDriveBudgetFileId();
-      syncCfg.gdriveFileId=fileId;
-      await uploadToGoogleDrive(payloadStr);
-      setStatusText('Synchro Google Drive OK · '+new Date().toLocaleTimeString('fr-FR'));
-      driveSyncInFlight=false;
-      return true;
+    const url=($('#authSbUrl')?.value||sbCfg.url||'').trim();
+    const key=($('#authSbKey')?.value||sbCfg.anonKey||'').trim();
+    if(url||key){sbCfg.url=url;sbCfg.anonKey=key;saveSbCfg();}
+    sbCfg.localOnly=false;
+    saveSbCfg();
+    let client=initSupabaseClient();
+    if(!client){
+      setAuthMsg('Chargement du SDK Supabase…');
+      await loadSupabaseSdkFallback();
+      client=initSupabaseClient();
     }
-    if(fsaFileHandle){
-      const ok=await writeToFsaHandle(payloadStr, forcePrompt);
-      if(ok){
-        setStatusText('Synchro fichier local OK · '+new Date().toLocaleTimeString('fr-FR'));
-        driveSyncInFlight=false;
-        return true;
+    if(!client){
+      setAuthMsg('SDK Supabase non chargé (vérifiez la connexion réseau ou renseignez URL + clé).');
+      return;
+    }
+    if(window.location.protocol==='file:'){
+      setAuthMsg('Attention : OAuth Google ne fonctionne pas en file://. Ouvrez la page via http:// ou https:// (ex. GitHub Pages).');
+      return;
+    }
+    setAuthMsg('Redirection vers Google…');
+    const redirectTo=window.location.href.split('#')[0].split('?')[0];
+    const {data:oauthData,error}=await client.auth.signInWithOAuth({
+      provider:'google',
+      options:{redirectTo,skipBrowserRedirect:true}
+    });
+    if(error){
+      setAuthMsg('Erreur Google OAuth : '+error.message);
+      return;
+    }
+    if(oauthData?.url){
+      const inIframe=(window.self!==window.top);
+      if(inIframe){
+        const win=window.open(oauthData.url,'_blank','noopener,noreferrer');
+        if(!win) setAuthMsg('Popup bloquée : ouvrez l’application dans un onglet normal (hors aperçu).');
+      }else{
+        window.location.assign(oauthData.url);
       }
+    }else{
+      setAuthMsg('Aucune URL OAuth retournée par Supabase.');
     }
   }catch(err){
-    if(err && /HTTP 401/.test(String(err.message||''))){
-      syncCfg.gdriveToken='';
-      syncCfg.tokenExpiresAt=0;
-      saveSyncCfg();
-      setStatusText('Session Google Drive expirée (401) : reconnectez-vous pour mettre à jour monbudget.json.');
-    }else{
-      setStatusText('Local OK (synchro à vérifier : '+err.message+')');
-    }
+    setAuthMsg('Erreur inattendue : '+(err?.message||err));
+  }finally{
+    if(btn) btn.disabled=false;
   }
-  driveSyncInFlight=false;
-  return false;
-};
-
-// Brancher les boutons Paramètres & Auth
-document.addEventListener('click',async e=>{
-  const t=e.target;
-  if(!t) return;
-  if(t.id==='googleSignInBtn' || t.id==='profileLoginBtn'){
-    connectGoogleDriveOAuth();
-  }else if(t.id==='continueLocalBtn'){
-    syncCfg.defaultSource='local';
-    syncCfg.provider='local';
-    syncCfg.loggedOut=false;
-    saveSyncCfg();
-    showMainApp();
-    render();
-  }else if(t.id==='saveAuthGDriveCfgBtn'){
-    const cid=($('#authGDriveClientId')?.value||'').trim();
-    if(!cid){setAuthMsg('Veuillez coller un Client ID Google valide.');return;}
-    syncCfg.gdriveClientId=cid;
-    saveSyncCfg();
-    setAuthMsg('Client ID enregistré.');
-  }else if(t.id==='saveSyncCfgBtn'){
-    syncCfg.defaultSource=$('#defaultSourceSelect')?.value||'gdrive';
-    syncCfg.provider=syncCfg.defaultSource;
-    syncCfg.autoSync=$('#autoSyncSelect')?.value!=='0';
-    syncCfg.gdriveClientId=($('#gdriveClientIdInput')?.value||'').trim();
-    syncCfg.fileName=($('#syncFileNameInput')?.value||'monbudget.json').trim()||'monbudget.json';
-    saveSyncCfg();
-    if(data) save();
-    setStatusText('Paramètres enregistrés ('+sourceSummaryLabel()+').');
-  }else if(t.id==='connectGDriveBtn'){
-    syncCfg.gdriveClientId=($('#gdriveClientIdInput')?.value||'').trim();
-    saveSyncCfg();
-    connectGoogleDriveOAuth();
-  }else if(t.id==='pullGDriveBtn'){
-    try{await pullBudgetFromDrive();}catch(err){alert('Erreur Google Drive : '+err.message);}
-  }else if(t.id==='syncNowBtn'){
-    await syncNow(true);
-  }else if(t.id==='pickLocalFileBtn'){
-    if(window.showOpenFilePicker){
-      try{
-        const [handle]=await window.showOpenFilePicker({types:[{description:'JSON',accept:{'application/json':['.json']}}]});
-        if(handle){
-          await persistFsaHandle(handle);
-          const f=await handle.getFile();
-          syncCfg.defaultSource='local';
-          syncCfg.provider='fsa';
-          await applyImportedJsonText(await f.text(), f.name, 'fsa');
-          return;
-        }
-      }catch(err){if(err?.name==='AbortError')return;}
-    }
-    $('#fileInput')?.click();
-  }else if(t.id==='downloadLocalJsonBtn'){
-    if(!data){alert('Aucune donnée chargée.');return;}
-    download(data, syncCfg.fileName||'monbudget.json', 'application/json');
+}
+async function signOutSupabase(){
+  clearTimeout(sbSyncTimer);
+  if(sbClient){
+    try{await sbClient.auth.signOut();}catch(e){}
   }
-});
-
-$('#authActionBtn').onclick=async()=>{
-  if(gUser || syncCfg.gdriveToken){
-    const oldToken=syncCfg.gdriveToken;
-    syncCfg.gdriveToken='';
-    syncCfg.tokenExpiresAt=0;
-    syncCfg.loggedOut=true;
-    syncCfg.defaultSource='';
-    gUser=null;
-    saveSyncCfg();
-    updateAuthUI();
-    showAuthScreen();
-    if(oldToken){
-      fetch('https://oauth2.googleapis.com/revoke?token='+encodeURIComponent(oldToken),{method:'POST'}).catch(()=>{});
+  sbUser=null;
+  sbCfg.localOnly=false;
+  saveSbCfg();
+  updateAuthUI();
+  setAuthMsg('');
+  showAuthScreen();
+}
+async function pullBudgetFromSupabase(){
+  if(!sbClient || !sbUser) return false;
+  startLoadingProgress(15);
+  setStatusText('Synchronisation…');
+  const {data:row,error}=await sbClient
+    .from(SB_TABLE)
+    .select('payload,client_updated_at,updated_at')
+    .eq('user_id',sbUser.id)
+    .maybeSingle();
+  if(error){
+    setStatusText('Lecture Supabase impossible : '+error.message);
+    return false;
+  }
+  if(row && row.payload && row.payload.months && row.payload.categories){
+    finishLoadingProgress();
+    const remoteMs=new Date(row.client_updated_at||row.updated_at||0).getTime();
+    const localMs=data?.updatedAt?new Date(data.updatedAt).getTime():0;
+    if(!data || remoteMs>=localMs){
+      data=row.payload;
+      ensureStableCodes();
+      migrateBankAccountsToCurrentPeriod();
+      selectedMonth=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||'2026-01');
+      try{localStorage.setItem(KEY,JSON.stringify(data));}catch(e){}
+      render();
     }
+    setStatusText('Synchronisé à '+new Date().toLocaleTimeString('fr-FR'));
+    return true;
+  }
+  finishLoadingProgress();
+  if(data){
+    await pushBudgetToSupabase(true);
   }else{
-    syncCfg.loggedOut=false;
-    connectGoogleDriveOAuth();
+    setStatusText('Connecté Supabase ('+(sbUser.email||'')+') · Importez un JSON pour initialiser.');
   }
-};
+  return true;
+}
+async function pushBudgetToSupabase(immediate=false){
+  if(!sbClient || !sbUser || !data || sbSyncing) return false;
+  if(!immediate){
+    clearTimeout(sbSyncTimer);
+    sbSyncTimer=setTimeout(()=>pushBudgetToSupabase(true),600);
+    return true;
+  }
+  sbSyncing=true;
+  try{
+    const nowIso=new Date().toISOString();
+    data.updatedAt=nowIso;
+    const {error}=await sbClient
+      .from(SB_TABLE)
+      .upsert({
+        user_id:sbUser.id,
+        payload:data,
+        client_updated_at:nowIso,
+        updated_at:nowIso
+      },{onConflict:'user_id'});
+    if(error) throw error;
+    setStatusText('Dernière mise à jour à '+new Date().toLocaleTimeString('fr-FR'));
+    return true;
+  }catch(err){
+    setStatusText('Local OK (erreur Supabase : '+err.message+')');
+    return false;
+  }finally{
+    sbSyncing=false;
+  }
+}
 
-window.addEventListener('beforeunload',()=>{
-  if(data && syncCfg.autoSync!==false && isGDriveTokenValid() && (syncCfg.defaultSource||'gdrive')==='gdrive'){
-    syncNow(false);
-  }
-});
+$('#googleSignInBtn').onclick=signInWithGoogle;
+if($('#continueLocalBtn')) $('#continueLocalBtn').onclick=()=>{sbCfg.localOnly=true;saveSbCfg();showMainApp();render();};
+if($('#saveAuthSbCfgBtn')) $('#saveAuthSbCfgBtn').onclick=()=>{
+  sbCfg.url=($('#authSbUrl')?.value||'').trim();
+  sbCfg.anonKey=($('#authSbKey')?.value||'').trim();
+  saveSbCfg();
+  initSupabaseClient();
+  setAuthMsg(sbClient?'Config enregistrée. Cliquez sur « Continuer avec Google ».':'URL Supabase manquante ou invalide.');
+};
+$('#authActionBtn').onclick=async()=>{
+  if(sbUser) await signOutSupabase();
+  else {sbCfg.localOnly=false;saveSbCfg();showAuthScreen();}
+};
 
 loadSyncCfg();
+loadSbCfg();
 consumeOAuthHashToken();
 restoreFsaHandle();
-if($('#authGDriveClientId')) $('#authGDriveClientId').value=syncCfg.gdriveClientId||'';
+if($('#authSbUrl')) $('#authSbUrl').value=sbCfg.url||'';
+if($('#authSbKey')) $('#authSbKey').value=sbCfg.anonKey||'';
 
 try{
-  const cached=localStorage.getItem(KEY);
+  let cached=localStorage.getItem(KEY);
   if(cached){
     data=JSON.parse(cached);
     ensureStableCodes();
     const migrated=migrateBankAccountsToCurrentPeriod();
     selectedMonth=months().some(m=>m.id===currentMonthId)?currentMonthId:(months()[0]?.id||'2026-01');
-    if(migrated) localStorage.setItem(KEY,JSON.stringify(data));
+    if(migrated) save();
+    $('#status').textContent='Données restaurées depuis le stockage local de cet appareil.';
   }
-}catch(e){}
+}catch(e){$('#status').textContent='Le stockage local n’a pas pu être restauré.'}
 
 (async()=>{
-  if(syncCfg.loggedOut){
-    showAuthScreen();
-    return;
+  if(!getSupabaseFactory()) await loadSupabaseSdkFallback();
+  const client=initSupabaseClient();
+  let sessionUser=null;
+  if(client){
+    client.auth.onAuthStateChange(async(_event,session)=>{
+      sbUser=session?.user||null;
+      updateAuthUI();
+      if(sbUser){
+        sbCfg.localOnly=false;
+        saveSbCfg();
+        showMainApp();
+        await pullBudgetFromSupabase();
+        render();
+      }else if(!sbCfg.localOnly){
+        showAuthScreen();
+      }
+    });
+    const {data:sess,error}=await client.auth.getSession();
+    if(!error) sessionUser=sess?.session?.user||null;
   }
-  if(isGDriveTokenValid()){
-    await fetchGoogleUserInfo();
+  sbUser=sessionUser;
+  updateAuthUI();
+  if(sbUser){
     showMainApp();
-    try{await pullBudgetFromDrive();}catch(e){render();}
+    await pullBudgetFromSupabase();
+    render();
     return;
   }
-  if(syncCfg.defaultSource==='gdrive' && syncCfg.gdriveClientId){
-    showAuthScreen();
-    setAuthMsg('Session Google expirée : reconnectez-vous pour synchroniser monbudget.json.');
-    return;
-  }
-  if(syncCfg.defaultSource==='local' && data){
+  if(sbCfg.localOnly===true){
     showMainApp();
     render();
     return;
